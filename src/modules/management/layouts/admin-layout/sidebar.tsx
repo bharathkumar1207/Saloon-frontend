@@ -31,6 +31,9 @@ export function Sidebar() {
         <NavLink to={managementRoutes.appointments} className={navLinkClass}>
           Appointments
         </NavLink>
+        <NavLink to={managementRoutes.customers} className={navLinkClass}>
+          Customers
+        </NavLink>
         <NavLink to={managementRoutes.services} className={navLinkClass}>
           Services
         </NavLink>

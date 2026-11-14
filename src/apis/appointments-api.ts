@@ -4,6 +4,7 @@ export type AppointmentStatus = "pending" | "confirmed" | "completed" | "cancell
 
 export type Appointment = {
   id: string;
+  customer_id: string | null;
   customer_name: string;
   customer_phone: string;
   customer_email: string | null;
@@ -20,14 +21,14 @@ export function listAppointments(filters?: {
   employeeId?: string;
   status?: AppointmentStatus;
 }): Promise<Appointment[]> {
-  const params = new URLSearchParams();
-  if (filters?.employeeId) params.set("employeeId", filters.employeeId);
-  if (filters?.status) params.set("status", filters.status);
-  const query = params.toString();
-  return adminApiClient<Appointment[]>(`/api/appointments${query ? `?${query}` : ""}`);
+  return adminApiClient<Appointment[]>("/api/appointments/list", {
+    method: "POST",
+    body: filters ?? {},
+  });
 }
 
 export type CreateAppointmentInput = {
+  customerId?: string | null;
   customerName: string;
   customerPhone: string;
   customerEmail?: string | null;
@@ -38,7 +39,10 @@ export type CreateAppointmentInput = {
 };
 
 export function createAppointment(input: CreateAppointmentInput): Promise<Appointment> {
-  return adminApiClient<Appointment>("/api/appointments", { method: "POST", body: input });
+  return adminApiClient<Appointment>("/api/appointments/create", {
+    method: "POST",
+    body: input,
+  });
 }
 
 export type UpdateAppointmentInput = Partial<{
@@ -52,9 +56,12 @@ export function updateAppointment(
   id: string,
   input: UpdateAppointmentInput,
 ): Promise<Appointment> {
-  return adminApiClient<Appointment>(`/api/appointments/${id}`, { method: "PATCH", body: input });
+  return adminApiClient<Appointment>("/api/appointments/update", {
+    method: "POST",
+    body: { id, ...input },
+  });
 }
 
 export function deleteAppointment(id: string): Promise<void> {
-  return adminApiClient<void>(`/api/appointments/${id}`, { method: "DELETE" });
+  return adminApiClient<void>("/api/appointments/delete", { method: "POST", body: { id } });
 }

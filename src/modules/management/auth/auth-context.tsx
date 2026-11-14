@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import * as usersApi from "../../../apis/users-api";
 import type { SafeUser } from "../../../apis/users-api";
-import { clearStoredToken, getStoredToken, setStoredToken } from "../../../apis/api-client";
 
 type AuthContextValue = {
   user: SafeUser | null;
@@ -17,26 +16,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      setIsLoading(false);
-      return;
-    }
+    // No token to inspect client-side anymore — the httpOnly cookie, if
+    // any, is sent automatically, so just ask the server who we are.
     usersApi
       .fetchMe()
       .then(setUser)
-      .catch(() => clearStoredToken())
+      .catch(() => setUser(null))
       .finally(() => setIsLoading(false));
   }, []);
 
   async function login(email: string, password: string) {
     const result = await usersApi.login(email, password);
-    setStoredToken(result.token);
     setUser(result.user);
   }
 
   function logout() {
-    clearStoredToken();
+    usersApi.logout().catch(() => {});
     setUser(null);
   }
 

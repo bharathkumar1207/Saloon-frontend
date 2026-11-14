@@ -15,6 +15,7 @@ import { BillingPage } from "../modules/management/pages/billing-page/billing-pa
 import { BillsPage } from "../modules/management/pages/bills-page/bills-page";
 import { BillDetailPage } from "../modules/management/pages/bill-detail-page/bill-detail-page";
 import { AppointmentsPage } from "../modules/management/pages/appointments-page/appointments-page";
+import { CustomersPage } from "../modules/management/pages/customers-page/customers-page";
 import { ServicesPage as AdminServicesPage } from "../modules/management/pages/services-page/services-page";
 import { EmployeesPage } from "../modules/management/pages/employees-page/employees-page";
 import { PortalUsersPage } from "../modules/management/pages/portal-users-page/portal-users-page";
@@ -41,6 +42,7 @@ export function RoutesManager() {
           <Route path={managementRoutes.bills} element={<BillsPage />} />
           <Route path={managementRoutes.billDetailPattern} element={<BillDetailPage />} />
           <Route path={managementRoutes.appointments} element={<AppointmentsPage />} />
+          <Route path={managementRoutes.customers} element={<CustomersPage />} />
           <Route path={managementRoutes.services} element={<AdminServicesPage />} />
         </Route>
       </Route>

@@ -14,7 +14,10 @@ export type Service = {
 };
 
 export function listServices(includeInactive = false): Promise<Service[]> {
-  return adminApiClient<Service[]>(`/api/services?includeInactive=${includeInactive}`);
+  return adminApiClient<Service[]>("/api/services/list", {
+    method: "POST",
+    body: { includeInactive },
+  });
 }
 
 export type CreateServiceInput = {
@@ -27,7 +30,7 @@ export type CreateServiceInput = {
 };
 
 export function createService(input: CreateServiceInput): Promise<Service> {
-  return adminApiClient<Service>("/api/services", { method: "POST", body: input });
+  return adminApiClient<Service>("/api/services/create", { method: "POST", body: input });
 }
 
 export type UpdateServiceInput = Partial<{
@@ -41,11 +44,14 @@ export type UpdateServiceInput = Partial<{
 }>;
 
 export function updateService(id: string, input: UpdateServiceInput): Promise<Service> {
-  return adminApiClient<Service>(`/api/services/${id}`, { method: "PATCH", body: input });
+  return adminApiClient<Service>("/api/services/update", {
+    method: "POST",
+    body: { id, ...input },
+  });
 }
 
 export function deleteService(id: string): Promise<void> {
-  return adminApiClient<void>(`/api/services/${id}`, { method: "DELETE" });
+  return adminApiClient<void>("/api/services/delete", { method: "POST", body: { id } });
 }
 
 export function uploadServiceImage(file: File): Promise<{ url: string }> {

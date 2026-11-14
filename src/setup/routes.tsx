@@ -15,6 +15,7 @@ export const managementRoutes = {
   billDetailPattern: "/admin/bills/:id",
   billDetail: (id: string) => `/admin/bills/${id}`,
   appointments: "/admin/appointments",
+  customers: "/admin/customers",
   services: "/admin/services",
   employees: "/admin/employees",
   portalUsers: "/admin/portal-users",

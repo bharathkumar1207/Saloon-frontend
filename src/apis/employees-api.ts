@@ -23,7 +23,10 @@ export type Employee = {
 };
 
 export function listEmployees(includeInactive = false): Promise<Employee[]> {
-  return adminApiClient<Employee[]>(`/api/employees?includeInactive=${includeInactive}`);
+  return adminApiClient<Employee[]>("/api/employees/list", {
+    method: "POST",
+    body: { includeInactive },
+  });
 }
 
 export type CreateEmployeeInput = {
@@ -44,15 +47,18 @@ export type CreateEmployeeInput = {
 };
 
 export function createEmployee(input: CreateEmployeeInput): Promise<Employee> {
-  return adminApiClient<Employee>("/api/employees", { method: "POST", body: input });
+  return adminApiClient<Employee>("/api/employees/create", { method: "POST", body: input });
 }
 
 export type UpdateEmployeeInput = Partial<CreateEmployeeInput & { isActive: boolean }>;
 
 export function updateEmployee(id: string, input: UpdateEmployeeInput): Promise<Employee> {
-  return adminApiClient<Employee>(`/api/employees/${id}`, { method: "PATCH", body: input });
+  return adminApiClient<Employee>("/api/employees/update", {
+    method: "POST",
+    body: { id, ...input },
+  });
 }
 
 export function deleteEmployee(id: string): Promise<void> {
-  return adminApiClient<void>(`/api/employees/${id}`, { method: "DELETE" });
+  return adminApiClient<void>("/api/employees/delete", { method: "POST", body: { id } });
 }

@@ -23,11 +23,10 @@ export type Expense = {
 };
 
 export function listExpenses(filters?: { from?: string; to?: string }): Promise<Expense[]> {
-  const params = new URLSearchParams();
-  if (filters?.from) params.set("from", filters.from);
-  if (filters?.to) params.set("to", filters.to);
-  const query = params.toString();
-  return adminApiClient<Expense[]>(`/api/expenses${query ? `?${query}` : ""}`);
+  return adminApiClient<Expense[]>("/api/expenses/list", {
+    method: "POST",
+    body: filters ?? {},
+  });
 }
 
 export type CreateExpenseInput = {
@@ -40,9 +39,9 @@ export type CreateExpenseInput = {
 };
 
 export function createExpense(input: CreateExpenseInput): Promise<Expense> {
-  return adminApiClient<Expense>("/api/expenses", { method: "POST", body: input });
+  return adminApiClient<Expense>("/api/expenses/create", { method: "POST", body: input });
 }
 
 export function deleteExpense(id: string): Promise<void> {
-  return adminApiClient<void>(`/api/expenses/${id}`, { method: "DELETE" });
+  return adminApiClient<void>("/api/expenses/delete", { method: "POST", body: { id } });
 }

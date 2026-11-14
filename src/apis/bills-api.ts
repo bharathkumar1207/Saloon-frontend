@@ -32,11 +32,14 @@ export type BillItem = {
 };
 
 export function listBills(): Promise<Bill[]> {
-  return adminApiClient<Bill[]>("/api/bills");
+  return adminApiClient<Bill[]>("/api/bills/list", { method: "POST" });
 }
 
 export function getBill(id: string): Promise<Bill & { items: BillItem[] }> {
-  return adminApiClient<Bill & { items: BillItem[] }>(`/api/bills/${id}`);
+  return adminApiClient<Bill & { items: BillItem[] }>("/api/bills/get", {
+    method: "POST",
+    body: { id },
+  });
 }
 
 export type CreateBillItemInput = {
@@ -57,7 +60,7 @@ export type CreateBillInput = {
 };
 
 export function createBill(input: CreateBillInput): Promise<{ bill: Bill; items: BillItem[] }> {
-  return adminApiClient<{ bill: Bill; items: BillItem[] }>("/api/bills", {
+  return adminApiClient<{ bill: Bill; items: BillItem[] }>("/api/bills/create", {
     method: "POST",
     body: input,
   });
@@ -74,11 +77,8 @@ export function getRevenueByEmployee(range?: {
   from?: string;
   to?: string;
 }): Promise<EmployeeRevenue[]> {
-  const params = new URLSearchParams();
-  if (range?.from) params.set("from", range.from);
-  if (range?.to) params.set("to", range.to);
-  const query = params.toString();
-  return adminApiClient<EmployeeRevenue[]>(
-    `/api/bills/revenue-by-employee${query ? `?${query}` : ""}`,
-  );
+  return adminApiClient<EmployeeRevenue[]>("/api/bills/revenue-by-employee", {
+    method: "POST",
+    body: range ?? {},
+  });
 }

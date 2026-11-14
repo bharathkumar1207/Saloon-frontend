@@ -13,7 +13,7 @@ export type SafeUser = {
   updated_at: string;
 };
 
-export type LoginResult = { user: SafeUser; token: string };
+export type LoginResult = { user: SafeUser };
 
 export function login(email: string, password: string): Promise<LoginResult> {
   return apiClient<LoginResult>("/api/auth/login", {
@@ -22,12 +22,16 @@ export function login(email: string, password: string): Promise<LoginResult> {
   });
 }
 
+export function logout(): Promise<void> {
+  return apiClient<void>("/api/auth/logout", { method: "POST" });
+}
+
 export function fetchMe(): Promise<SafeUser> {
-  return adminApiClient<SafeUser>("/api/auth/me");
+  return adminApiClient<SafeUser>("/api/auth/me", { method: "POST" });
 }
 
 export function listUsers(): Promise<SafeUser[]> {
-  return adminApiClient<SafeUser[]>("/api/users");
+  return adminApiClient<SafeUser[]>("/api/users/list", { method: "POST" });
 }
 
 export type CreateUserInput = {
@@ -39,7 +43,7 @@ export type CreateUserInput = {
 };
 
 export function createUser(input: CreateUserInput): Promise<SafeUser> {
-  return adminApiClient<SafeUser>("/api/users", { method: "POST", body: input });
+  return adminApiClient<SafeUser>("/api/users/create", { method: "POST", body: input });
 }
 
 export type UpdateUserInput = Partial<{
@@ -50,9 +54,12 @@ export type UpdateUserInput = Partial<{
 }>;
 
 export function updateUser(id: string, input: UpdateUserInput): Promise<SafeUser> {
-  return adminApiClient<SafeUser>(`/api/users/${id}`, { method: "PATCH", body: input });
+  return adminApiClient<SafeUser>("/api/users/update", {
+    method: "POST",
+    body: { id, ...input },
+  });
 }
 
 export function deleteUser(id: string): Promise<void> {
-  return adminApiClient<void>(`/api/users/${id}`, { method: "DELETE" });
+  return adminApiClient<void>("/api/users/delete", { method: "POST", body: { id } });
 }

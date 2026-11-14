@@ -1,34 +1,8 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000";
-const TOKEN_STORAGE_KEY = "saloon_admin_token";
-
-export function getStoredToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredToken(token: string): void {
-  try {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
-  } catch {
-    // ignore (private browsing etc.)
-  }
-}
-
-export function clearStoredToken(): void {
-  try {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-  } catch {
-    // ignore
-  }
-}
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
-  auth?: boolean;
 };
 
 export class ApiError extends Error {
@@ -41,19 +15,15 @@ export class ApiError extends Error {
 
 export async function apiClient<TResponse>(
   path: string,
-  { method = "GET", body, auth = false }: RequestOptions = {},
+  { method = "GET", body }: RequestOptions = {},
 ): Promise<TResponse> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-
-  if (auth) {
-    const token = getStoredToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
+    credentials: "include",
   });
 
   if (response.status === 204) {
@@ -75,25 +45,21 @@ export async function apiClient<TResponse>(
 
 export function adminApiClient<TResponse>(
   path: string,
-  options: Omit<RequestOptions, "auth"> = {},
+  options: RequestOptions = {},
 ): Promise<TResponse> {
-  return apiClient<TResponse>(path, { ...options, auth: true });
+  return apiClient<TResponse>(path, options);
 }
 
 // For multipart/form-data uploads — deliberately doesn't set Content-Type
 // so the browser can add the correct multipart boundary itself.
 export async function uploadFile<TResponse>(path: string, file: File): Promise<TResponse> {
-  const headers: Record<string, string> = {};
-  const token = getStoredToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
-
   const formData = new FormData();
   formData.append("file", file);
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
-    headers,
     body: formData,
+    credentials: "include",
   });
 
   const data = await response.json().catch(() => null);

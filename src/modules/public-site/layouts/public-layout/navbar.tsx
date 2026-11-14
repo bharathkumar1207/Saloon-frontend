@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { websiteRoutes } from "../../../../setup/routes";
-import logo from "../../../../assets/logo.png";
+import logoWithName from "../../../../assets/logo-with-name.png";
 
 const navLinks = [
   { label: "Home", to: websiteRoutes.home },
@@ -17,9 +17,8 @@ export function Navbar() {
   return (
     <header className="border-b border-border bg-surface">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link to={websiteRoutes.home} className="flex items-center gap-2">
-          <img src={logo} alt="Vismaya" className="h-10 w-10" />
-          <span className="text-xl font-semibold text-foreground">Vismaya</span>
+        <Link to={websiteRoutes.home} className="flex items-center">
+          <img src={logoWithName} alt="Vismaya Unisex Salon" className="h-12 w-auto" />
         </Link>
 
         <div className="hidden gap-6 text-sm font-medium text-muted md:flex">
