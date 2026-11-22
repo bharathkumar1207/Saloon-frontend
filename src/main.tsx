@@ -4,12 +4,15 @@ import { BrowserRouter } from "react-router-dom";
 import "./index.css";
 import { RoutesManager } from "./setup/routes-manager";
 import { AuthProvider } from "./modules/management/auth/auth-context";
+import { ToastProvider } from "./shared/components/toast/toast-context";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider>
-        <RoutesManager />
+        <ToastProvider>
+          <RoutesManager />
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

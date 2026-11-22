@@ -88,6 +88,110 @@ h3 {
   letter-spacing: -0.01em;
 }
 
+/*
+  The management/admin portal is deliberately NOT salon-branded — it should
+  read as a plain, neutral business tool, not an extension of the public
+  site's editorial look. This resets h1-h3 back to the sans body font
+  inside it, overriding the rule above.
+*/
+.admin-portal h1,
+.admin-portal h2,
+.admin-portal h3 {
+  font-family: var(--font-sans);
+  letter-spacing: normal;
+}
+
+/*
+  Admin portal design pass — scoped under .admin-portal so none of this
+  leaks into the public site's editorial look. Rounded cards/buttons with a
+  soft shadow and a little hover lift, rather than the sharp/uppercase
+  salon-brand look .btn-premium has by default.
+*/
+.admin-portal .btn-premium {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.65rem 1.35rem;
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease,
+    transform 0.15s ease, box-shadow 0.15s ease;
+}
+.admin-portal .btn-premium:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+}
+.admin-portal .btn-premium:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.admin-portal .border-border.bg-surface {
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.admin-stat-card {
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.admin-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+@keyframes admin-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.admin-page-enter {
+  animation: admin-fade-in 0.25s ease;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+.animate-toast-in {
+  animation: toast-in 0.2s ease forwards;
+}
+.animate-toast-out {
+  animation: toast-out 0.18s ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-page-enter,
+  .animate-toast-in,
+  .animate-toast-out,
+  .admin-stat-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 .eyebrow {
   display: inline-block;
   font-size: 0.7rem;
@@ -129,22 +233,33 @@ h3 {
 }
 
 /*
-  Print-only bill receipt. The receipt markup is always in the DOM (hidden
-  on screen via .print-receipt's own classes) and this media query is what
-  makes ONLY it appear when the browser's print dialog opens — everything
-  else on the page is hidden for that print job.
+  Thermal receipt printer preset — 80mm roll width, no margins, so the
+  print dialog doesn't need paper size touched by hand each time.
+*/
+@page {
+  size: 80mm auto;
+  margin: 0;
+}
+
+/*
+  Print-only bill receipt. The markup is rendered via <PrintPortal> straight
+  onto document.body (a sibling of #root, not nested inside it) specifically
+  so this works: hiding #root for print can't also hide the receipt, no
+  matter how deeply nested it was in the React tree it portaled out of.
 */
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  .print-receipt,
-  .print-receipt * {
-    visibility: visible;
+  #root {
+    display: none !important;
   }
   .print-receipt {
-    position: fixed;
-    inset: 0;
-    width: 100%;
+    position: static !important;
+    inset: auto !important;
+    width: 80mm;
+    margin: 0;
+    /* The receipt is already pure black-on-white; this just guarantees it
+       prints that way even if a printer driver defaults to "grayscale"
+       color management that otherwise dulls pure black to dark gray. */
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

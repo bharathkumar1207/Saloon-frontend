@@ -51,9 +51,18 @@ export function adminApiClient<TResponse>(
 }
 
 // For multipart/form-data uploads — deliberately doesn't set Content-Type
-// so the browser can add the correct multipart boundary itself.
-export async function uploadFile<TResponse>(path: string, file: File): Promise<TResponse> {
+// so the browser can add the correct multipart boundary itself. `category`
+// and `name` are appended before `file` so the backend's folder/filename
+// generation sees them — multer parses multipart fields in order.
+export async function uploadFile<TResponse>(
+  path: string,
+  file: File,
+  name?: string,
+  category?: string,
+): Promise<TResponse> {
   const formData = new FormData();
+  if (category) formData.append("category", category);
+  if (name) formData.append("name", name);
   formData.append("file", file);
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -61,6 +70,115 @@ export async function uploadFile<TResponse>(path: string, file: File): Promise<T
     body: formData,
     credentials: "include",
   });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      data && typeof data === "object" && "error" in data
+        ? String((data as { error: unknown }).error)
+        : `Upload to ${path} failed with status ${response.status}`;
+    throw new ApiError(response.status, message);
+  }
+
+  return data as TResponse;
+}
+
+// For a POST endpoint that streams back a binary file (e.g. a backup zip)
+// instead of JSON — fetches it as a blob and triggers a normal browser
+// "Save As" download, same as clicking a direct file link would.
+export async function downloadFile(path: string, suggestedFileName: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const message =
+      data && typeof data === "object" && "error" in data
+        ? String((data as { error: unknown }).error)
+        : `Request to ${path} failed with status ${response.status}`;
+    throw new ApiError(response.status, message);
+  }
+
+  const disposition = response.headers.get("Content-Disposition");
+  const fileNameMatch = disposition?.match(/filename="?([^"]+)"?/);
+  const fileName = fileNameMatch?.[1] ?? suggestedFileName;
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+// Same as downloadFile, but POSTs a JSON body — for endpoints that need to
+// know *which* file to stream back (e.g. a specific backup record's id)
+// rather than always returning the same thing.
+export async function downloadFileWithBody(
+  path: string,
+  body: unknown,
+  suggestedFileName: string,
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const message =
+      data && typeof data === "object" && "error" in data
+        ? String((data as { error: unknown }).error)
+        : `Request to ${path} failed with status ${response.status}`;
+    throw new ApiError(response.status, message);
+  }
+
+  const disposition = response.headers.get("Content-Disposition");
+  const fileNameMatch = disposition?.match(/filename="?([^"]+)"?/);
+  const fileName = fileNameMatch?.[1] ?? suggestedFileName;
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+// For a multipart upload where the only file field is a generic file (not
+// specifically a service image) plus arbitrary extra text fields — e.g.
+// restoring from a backup zip with a typed confirmation alongside it.
+export async function uploadFileWithFields<TResponse>(
+  path: string,
+  file: File,
+  fields: Record<string, string>,
+): Promise<TResponse> {
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(fields)) {
+    formData.append(key, value);
+  }
+  formData.append("file", file);
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    body: formData,
+    credentials: "include",
+  });
+
+  if (response.status === 204) {
+    return undefined as TResponse;
+  }
 
   const data = await response.json().catch(() => null);
 

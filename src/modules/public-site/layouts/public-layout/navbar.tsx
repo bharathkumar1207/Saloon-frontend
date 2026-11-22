@@ -16,11 +16,11 @@ export function Navbar() {
 
   return (
     <header className="border-b border-border bg-surface">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-        <Link to={websiteRoutes.home} className="flex items-center gap-3 py-1">
-          <img src={logo} alt="Vismaya" className="h-16 w-auto" />
-          <div>
-            <span className="font-display block text-xl font-semibold tracking-wide text-foreground">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:py-4">
+        <Link to={websiteRoutes.home} className="flex min-w-0 items-center gap-2 py-1 sm:gap-3">
+          <img src={logo} alt="Vismaya" className="h-10 w-auto shrink-0 sm:h-16" />
+          <div className="hidden min-w-0 sm:block">
+            <span className="font-display block truncate text-xl font-semibold tracking-wide text-foreground">
               VISMAYA
             </span>
             <span className="flex items-center gap-1.5 text-[0.65rem] font-semibold tracking-[0.2em]">
@@ -50,8 +50,11 @@ export function Navbar() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          <Link to={websiteRoutes.booking} className="btn-premium bg-primary text-surface hover:bg-primary-600">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Link
+            to={websiteRoutes.booking}
+            className="btn-premium bg-primary px-3 py-2 text-[0.65rem] text-surface hover:bg-primary-600 sm:px-8 sm:py-3.5 sm:text-xs"
+          >
             Book Now
           </Link>
           <button
@@ -59,7 +62,7 @@ export function Navbar() {
             aria-label="Toggle menu"
             aria-expanded={isMenuOpen}
             onClick={() => setIsMenuOpen((open) => !open)}
-            className="flex h-9 w-9 items-center justify-center rounded-md text-foreground md:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-foreground md:hidden"
           >
             <svg
               aria-hidden="true"

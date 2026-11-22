@@ -5,20 +5,23 @@ export type UserRole = "manager" | "employee";
 export type SafeUser = {
   id: string;
   name: string;
-  email: string;
-  phone: string | null;
+  username: string;
+  email: string | null;
+  phone: string;
   role: UserRole;
   is_active: boolean;
+  initial_login: boolean;
   created_at: string;
   updated_at: string;
 };
 
 export type LoginResult = { user: SafeUser };
 
-export function login(email: string, password: string): Promise<LoginResult> {
+// identifier can be an email, mobile number, or username.
+export function login(identifier: string, password: string): Promise<LoginResult> {
   return apiClient<LoginResult>("/api/auth/login", {
     method: "POST",
-    body: { email, password },
+    body: { identifier, password },
   });
 }
 
@@ -34,10 +37,39 @@ export function listUsers(): Promise<SafeUser[]> {
   return adminApiClient<SafeUser[]>("/api/users/list", { method: "POST" });
 }
 
+export type PagedResult<T> = { items: T[]; total: number };
+
+export type ListUsersPagedInput = {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  role?: UserRole;
+  status?: "active" | "inactive";
+};
+
+export function listUsersPaged(input: ListUsersPagedInput): Promise<PagedResult<SafeUser>> {
+  return adminApiClient<PagedResult<SafeUser>>("/api/users/list-paged", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export type UserStats = {
+  total: number;
+  managers: number;
+  employees: number;
+  active: number;
+};
+
+export function getUserStats(): Promise<UserStats> {
+  return adminApiClient<UserStats>("/api/users/stats", { method: "POST" });
+}
+
 export type CreateUserInput = {
   name: string;
-  email: string;
-  phone?: string | null;
+  username: string;
+  email?: string | null;
+  phone: string;
   password: string;
   role: UserRole;
 };
@@ -48,7 +80,9 @@ export function createUser(input: CreateUserInput): Promise<SafeUser> {
 
 export type UpdateUserInput = Partial<{
   name: string;
-  phone: string | null;
+  username: string;
+  email: string | null;
+  phone: string;
   role: UserRole;
   isActive: boolean;
 }>;
@@ -62,4 +96,52 @@ export function updateUser(id: string, input: UpdateUserInput): Promise<SafeUser
 
 export function deleteUser(id: string): Promise<void> {
   return adminApiClient<void>("/api/users/delete", { method: "POST", body: { id } });
+}
+
+// Admin resetting someone else's password (e.g. they're locked out) —
+// forces them to choose their own password again at next login.
+export function resetUserPassword(id: string, newPassword: string): Promise<SafeUser> {
+  return adminApiClient<SafeUser>("/api/users/reset-password", {
+    method: "POST",
+    body: { id, newPassword },
+  });
+}
+
+export type UpdateProfileInput = Partial<{
+  name: string;
+  phone: string;
+  email: string | null;
+}>;
+
+export function updateProfile(input: UpdateProfileInput): Promise<SafeUser> {
+  return adminApiClient<SafeUser>("/api/auth/update-profile", { method: "POST", body: input });
+}
+
+export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  return adminApiClient<void>("/api/auth/change-password", {
+    method: "POST",
+    body: { currentPassword, newPassword },
+  });
+}
+
+// identifier can be an email or mobile number (username isn't a reset
+// channel — forgot password implies they don't remember their login ID
+// might be a username/typo, but email/phone are what we can actually
+// deliver a code to).
+export function requestPasswordReset(identifier: string): Promise<void> {
+  return apiClient<void>("/api/auth/request-password-reset", {
+    method: "POST",
+    body: { identifier },
+  });
+}
+
+export function confirmPasswordReset(
+  identifier: string,
+  otp: string,
+  newPassword: string,
+): Promise<void> {
+  return apiClient<void>("/api/auth/confirm-password-reset", {
+    method: "POST",
+    body: { identifier, otp, newPassword },
+  });
 }

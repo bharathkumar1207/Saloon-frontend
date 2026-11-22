@@ -29,6 +29,34 @@ export function listExpenses(filters?: { from?: string; to?: string }): Promise<
   });
 }
 
+export type PagedResult<T> = { items: T[]; total: number };
+
+export type ListExpensesPagedInput = {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  category?: ExpenseCategory;
+  from?: string;
+  to?: string;
+};
+
+export function listExpensesPaged(input: ListExpensesPagedInput): Promise<PagedResult<Expense>> {
+  return adminApiClient<PagedResult<Expense>>("/api/expenses/list-paged", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export type ExpenseStats = {
+  today: { count: number; total: number };
+  month: { count: number; total: number };
+  allTime: { count: number; total: number };
+};
+
+export function getExpenseStats(): Promise<ExpenseStats> {
+  return adminApiClient<ExpenseStats>("/api/expenses/stats", { method: "POST" });
+}
+
 export type CreateExpenseInput = {
   category: ExpenseCategory;
   description: string;

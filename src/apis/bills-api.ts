@@ -3,19 +3,28 @@ import { adminApiClient } from "./api-client";
 export type PaymentMethod = "cash" | "card" | "upi" | "other";
 export type PaymentStatus = "paid" | "pending" | "partial";
 
+export type TaxComponent = {
+  name: string;
+  percent: number;
+  amount: number;
+};
+
 export type Bill = {
   id: string;
   bill_number: string;
   appointment_id: string | null;
+  customer_id: string | null;
   customer_name: string | null;
   customer_phone: string | null;
+  customer_email: string | null;
   subtotal: string;
   discount: string;
-  tax: string;
+  tax: TaxComponent[];
   total: string;
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;
   created_by: string | null;
+  created_by_name: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -35,6 +44,32 @@ export function listBills(): Promise<Bill[]> {
   return adminApiClient<Bill[]>("/api/bills/list", { method: "POST" });
 }
 
+export type PagedResult<T> = { items: T[]; total: number };
+
+export type ListBillsPagedInput = {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  dateFrom?: string;
+  dateTo?: string;
+};
+
+// Backend-paginated/filtered — avoids pulling the whole table into the
+// browser for a search/filter that the database can do far more cheaply.
+export function listBillsPaged(input: ListBillsPagedInput): Promise<PagedResult<Bill>> {
+  return adminApiClient<PagedResult<Bill>>("/api/bills/list-paged", { method: "POST", body: input });
+}
+
+export type BillStats = {
+  today: { count: number; total: number };
+  month: { count: number; total: number };
+  allTime: { count: number; total: number };
+};
+
+export function getBillStats(): Promise<BillStats> {
+  return adminApiClient<BillStats>("/api/bills/stats", { method: "POST" });
+}
+
 export function getBill(id: string): Promise<Bill & { items: BillItem[] }> {
   return adminApiClient<Bill & { items: BillItem[] }>("/api/bills/get", {
     method: "POST",
@@ -50,10 +85,24 @@ export type CreateBillItemInput = {
   quantity?: number;
 };
 
+export type TaxComponentConfig = {
+  name: string;
+  percent: number;
+};
+
 export type CreateBillInput = {
   appointmentId?: string | null;
+  // Customer details are entirely optional. When given, the backend finds
+  // the customer by phone (or email as a fallback) and reuses it, or
+  // creates a new one — never duplicates.
+  customerName?: string | null;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
   discount?: number;
-  tax?: number;
+  // Percent-only — if omitted, the backend uses the configured defaults
+  // from tax-settings-api. The actual ₹ amounts are always computed
+  // server-side from the real subtotal/discount.
+  taxComponents?: TaxComponentConfig[];
   paymentMethod?: PaymentMethod;
   paymentStatus?: PaymentStatus;
   items: CreateBillItemInput[];
@@ -64,6 +113,10 @@ export function createBill(input: CreateBillInput): Promise<{ bill: Bill; items:
     method: "POST",
     body: input,
   });
+}
+
+export function sendBillWhatsapp(id: string): Promise<void> {
+  return adminApiClient<void>("/api/bills/send-whatsapp", { method: "POST", body: { id } });
 }
 
 export type EmployeeRevenue = {

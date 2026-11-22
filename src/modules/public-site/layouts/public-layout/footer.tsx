@@ -1,3 +1,5 @@
+import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_ADDRESS } from "../../../../setup/site-config";
+
 export function Footer() {
   return (
     <footer className="border-t border-border bg-ink-900 text-silver-300">
@@ -10,17 +12,20 @@ export function Footer() {
           <p className="mt-2 text-xs text-silver-500">
             V4U — Vismaya For You. Beauty That Cares Back.
           </p>
+          <p className="mt-2 text-xs text-silver-500">
+            Exclusively for our gated community, and anywhere via Vismaya At Home.
+          </p>
         </div>
         <div className="text-sm">
           <p className="eyebrow text-silver-500">Address</p>
-          <p className="mt-3">123 Beach Road, Visakhapatnam, Andhra Pradesh 530001</p>
+          <p className="mt-3">{CONTACT_ADDRESS}</p>
         </div>
         <div className="text-sm">
           <p className="eyebrow text-silver-500">Contact</p>
-          <p className="mt-3">96408 93477</p>
+          <p className="mt-3">{CONTACT_PHONE_DISPLAY}</p>
           <p>Call / WhatsApp</p>
-          <a href="mailto:hello@vismayaunisexsalon.com" className="mt-1 block transition hover:text-gold-400">
-            hello@vismayaunisexsalon.com
+          <a href={`mailto:${CONTACT_EMAIL}`} className="mt-1 block transition hover:text-gold-400">
+            {CONTACT_EMAIL}
           </a>
         </div>
       </div>

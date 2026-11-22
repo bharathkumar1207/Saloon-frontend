@@ -1,6 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import * as expensesApi from "../../../../apis/expenses-api";
 import { ApiError } from "../../../../apis/api-client";
+import { formatDateTime } from "../../../../shared/lib/format-date";
+import { useDebouncedValue } from "../../../../shared/lib/use-debounced-value";
+import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { Pagination } from "../../../../shared/components/pagination/pagination";
+import { ExpensesIcon } from "../../../../shared/components/icons/icons";
+
+const PAGE_SIZE = 20;
 
 const inputClasses =
   "mt-1 w-full border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
@@ -25,20 +32,50 @@ const emptyForm = {
 
 export function ExpensesPage() {
   const [expenses, setExpenses] = useState<expensesApi.Expense[]>([]);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [stats, setStats] = useState<expensesApi.ExpenseStats | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function refresh() {
-    return expensesApi.listExpenses().then(setExpenses);
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
+  const [categoryFilter, setCategoryFilter] = useState<"all" | expensesApi.ExpenseCategory>("all");
+  const [page, setPage] = useState(1);
+
+  function refreshStats() {
+    expensesApi.getExpenseStats().then(setStats);
+  }
+
+  function refreshList() {
+    setIsLoading(true);
+    return expensesApi
+      .listExpensesPaged({
+        page,
+        pageSize: PAGE_SIZE,
+        search: debouncedSearch || undefined,
+        category: categoryFilter === "all" ? undefined : categoryFilter,
+      })
+      .then((result) => {
+        setExpenses(result.items);
+        setTotal(result.total);
+      })
+      .finally(() => setIsLoading(false));
   }
 
   useEffect(() => {
-    refresh().finally(() => setIsLoading(false));
+    refreshStats();
   }, []);
 
-  const totalExpenses = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, categoryFilter]);
+
+  useEffect(() => {
+    refreshList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, debouncedSearch, categoryFilter]);
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
@@ -59,7 +96,8 @@ export function ExpensesPage() {
         paymentMethod: form.paymentMethod,
       });
       setForm(emptyForm);
-      await refresh();
+      await refreshList();
+      refreshStats();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to record expense.");
     } finally {
@@ -70,20 +108,64 @@ export function ExpensesPage() {
   async function handleDelete(expense: expensesApi.Expense) {
     if (!confirm(`Delete this expense ("${expense.description}")?`)) return;
     await expensesApi.deleteExpense(expense.id);
-    await refresh();
+    await refreshList();
+    refreshStats();
   }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div>
-        <div className="flex items-center justify-between">
-          <h1 className="font-display text-2xl font-semibold text-foreground">Expenses</h1>
-          <p className="text-sm text-muted">
-            Total: <span className="font-semibold text-foreground">₹{totalExpenses.toFixed(2)}</span>
-          </p>
+        <h1 className="text-2xl font-semibold text-foreground">Expenses</h1>
+
+        {stats ? (
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            <StatCard
+              label="Today"
+              value={`₹${stats.today.total.toFixed(2)}`}
+              icon={<ExpensesIcon />}
+            />
+            <StatCard
+              label="This Month"
+              value={`₹${stats.month.total.toFixed(2)}`}
+              icon={<ExpensesIcon />}
+            />
+            <StatCard
+              label="All Time"
+              value={`₹${stats.allTime.total.toFixed(2)}`}
+              icon={<ExpensesIcon />}
+            />
+          </div>
+        ) : null}
+
+        <div className="mt-6 flex flex-col gap-3 border border-border bg-surface p-4 sm:flex-row sm:flex-wrap sm:items-end">
+          <label className="text-sm font-medium text-foreground sm:min-w-[200px] sm:flex-1">
+            Search
+            <input
+              type="text"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Description or paid to"
+              className={inputClasses}
+            />
+          </label>
+          <label className="text-sm font-medium text-foreground">
+            Category
+            <select
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.target.value as typeof categoryFilter)}
+              className={inputClasses}
+            >
+              <option value="all">All categories</option>
+              {categories.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        <div className="mt-6 overflow-x-auto border border-border bg-surface">
+        <div className="mt-3 overflow-x-auto border border-border bg-surface">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted">
@@ -112,7 +194,7 @@ export function ExpensesPage() {
                 expenses.map((expense) => (
                   <tr key={expense.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 text-muted">
-                      {new Date(expense.expense_date).toLocaleDateString()}
+                      {formatDateTime(expense.expense_date)}
                     </td>
                     <td className="px-4 py-3 text-muted capitalize">{expense.category}</td>
                     <td className="px-4 py-3 text-foreground">{expense.description}</td>
@@ -135,10 +217,11 @@ export function ExpensesPage() {
             </tbody>
           </table>
         </div>
+        <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
       </div>
 
       <div className="h-fit border border-border bg-surface p-5">
-        <h2 className="font-display font-semibold text-foreground">Add Expense</h2>
+        <h2 className="font-semibold text-foreground">Add Expense</h2>
         <form onSubmit={handleCreate} className="mt-4 flex flex-col gap-3">
           <label className="text-sm font-medium text-foreground">
             Category

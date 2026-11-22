@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ImagePlaceholder } from "../../../../shared/components/image-placeholder/image-placeholder";
-import { CONTACT_EMAIL } from "../../../../setup/site-config";
+import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_ADDRESS } from "../../../../setup/site-config";
 
 const inputClasses =
   "mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
@@ -23,20 +23,22 @@ export function ContactPage() {
         <p className="eyebrow text-gold-600">Get In Touch</p>
         <h1 className="font-display mt-2 text-3xl font-semibold sm:text-4xl">Contact Us</h1>
         <p className="mt-2 text-muted">
-          Have a question? Send us a message and we'll get back to you.
+          Vismaya serves gated-community residents in-studio, and anyone within our service
+          area through Vismaya At Home. Have a question? Send us a message and we'll get back to
+          you.
         </p>
 
         <dl className="mt-6 space-y-4 text-sm">
           <div>
-            <dt className="font-medium text-foreground">Address (placeholder)</dt>
-            <dd className="text-muted">123 Beach Road, Visakhapatnam, Andhra Pradesh 530001</dd>
+            <dt className="font-medium text-foreground">Address</dt>
+            <dd className="text-muted">{CONTACT_ADDRESS}</dd>
           </div>
           <div>
             <dt className="font-medium text-foreground">Phone / WhatsApp</dt>
-            <dd className="text-muted">96408 93477</dd>
+            <dd className="text-muted">{CONTACT_PHONE_DISPLAY}</dd>
           </div>
           <div>
-            <dt className="font-medium text-foreground">Email (placeholder)</dt>
+            <dt className="font-medium text-foreground">Email</dt>
             <dd>
               <a href={`mailto:${CONTACT_EMAIL}`} className="text-foreground hover:text-gold-600 hover:underline">
                 {CONTACT_EMAIL}

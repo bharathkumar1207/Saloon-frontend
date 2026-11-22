@@ -29,6 +29,32 @@ export function listEmployees(includeInactive = false): Promise<Employee[]> {
   });
 }
 
+export type PagedResult<T> = { items: T[]; total: number };
+
+export type ListEmployeesPagedInput = {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: "active" | "inactive";
+};
+
+export function listEmployeesPaged(input: ListEmployeesPagedInput): Promise<PagedResult<Employee>> {
+  return adminApiClient<PagedResult<Employee>>("/api/employees/list-paged", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export type EmployeeStats = {
+  total: number;
+  active: number;
+  inactive: number;
+};
+
+export function getEmployeeStats(): Promise<EmployeeStats> {
+  return adminApiClient<EmployeeStats>("/api/employees/stats", { method: "POST" });
+}
+
 export type CreateEmployeeInput = {
   name: string;
   mobile: string;

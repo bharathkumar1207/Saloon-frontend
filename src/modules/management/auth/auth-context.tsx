@@ -5,8 +5,9 @@ import type { SafeUser } from "../../../apis/users-api";
 type AuthContextValue = {
   user: SafeUser | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string) => Promise<SafeUser>;
   logout: () => void;
+  refreshUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -25,9 +26,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false));
   }, []);
 
-  async function login(email: string, password: string) {
-    const result = await usersApi.login(email, password);
+  async function login(identifier: string, password: string) {
+    const result = await usersApi.login(identifier, password);
     setUser(result.user);
+    return result.user;
   }
 
   function logout() {
@@ -35,8 +37,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }
 
+  async function refreshUser() {
+    const freshUser = await usersApi.fetchMe();
+    setUser(freshUser);
+  }
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

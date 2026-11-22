@@ -1,6 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import * as employeesApi from "../../../../apis/employees-api";
 import { ApiError } from "../../../../apis/api-client";
+import { EmployeePerformance } from "./employee-performance";
+import { PlusIcon, EmployeesIcon } from "../../../../shared/components/icons/icons";
+import { isValidPhone, PHONE_ERROR_MESSAGE } from "../../../../shared/lib/phone";
+import { useDebouncedValue } from "../../../../shared/lib/use-debounced-value";
+import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { Pagination } from "../../../../shared/components/pagination/pagination";
+
+type Tab = "roster" | "performance";
+
+const PAGE_SIZE = 20;
 
 const inputClasses =
   "mt-1 w-full border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
@@ -23,20 +33,53 @@ const emptyForm = {
 };
 
 export function EmployeesPage() {
+  const [tab, setTab] = useState<Tab>("roster");
   const [employees, setEmployees] = useState<employeesApi.Employee[]>([]);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [stats, setStats] = useState<employeesApi.EmployeeStats | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function refresh() {
-    return employeesApi.listEmployees(true).then(setEmployees);
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [page, setPage] = useState(1);
+
+  function refreshStats() {
+    employeesApi.getEmployeeStats().then(setStats);
+  }
+
+  function refreshList() {
+    setIsLoading(true);
+    return employeesApi
+      .listEmployeesPaged({
+        page,
+        pageSize: PAGE_SIZE,
+        search: debouncedSearch || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
+      })
+      .then((result) => {
+        setEmployees(result.items);
+        setTotal(result.total);
+      })
+      .finally(() => setIsLoading(false));
   }
 
   useEffect(() => {
-    refresh().finally(() => setIsLoading(false));
+    refreshStats();
   }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, statusFilter]);
+
+  useEffect(() => {
+    refreshList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, debouncedSearch, statusFilter]);
 
   function updateField(field: keyof typeof emptyForm, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -48,6 +91,14 @@ export function EmployeesPage() {
 
     if (!form.name.trim() || !form.mobile.trim()) {
       setError("Name and mobile are required.");
+      return;
+    }
+    if (!isValidPhone(form.mobile)) {
+      setError(PHONE_ERROR_MESSAGE);
+      return;
+    }
+    if (form.emergencyContactPhone.trim() && !isValidPhone(form.emergencyContactPhone)) {
+      setError(`Emergency contact phone: ${PHONE_ERROR_MESSAGE.toLowerCase()}`);
       return;
     }
 
@@ -71,7 +122,8 @@ export function EmployeesPage() {
       });
       setForm(emptyForm);
       setShowAddForm(false);
-      await refresh();
+      await refreshList();
+      refreshStats();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to add employee.");
     } finally {
@@ -81,31 +133,104 @@ export function EmployeesPage() {
 
   async function toggleActive(employee: employeesApi.Employee) {
     await employeesApi.updateEmployee(employee.id, { isActive: !employee.is_active });
-    await refresh();
+    await refreshList();
+    refreshStats();
   }
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-foreground">Employees</h1>
+          <h1 className="text-2xl font-semibold text-foreground">Employees</h1>
           <p className="mt-1 text-sm text-muted">Staff roster — salary, contact, and HR details.</p>
         </div>
+        {tab === "roster" ? (
+          <button
+            type="button"
+            onClick={() => setShowAddForm((prev) => !prev)}
+            className="btn-premium flex items-center gap-1.5 self-start bg-primary text-surface hover:bg-primary-600 sm:self-auto"
+          >
+            {showAddForm ? "Cancel" : (
+              <>
+                <PlusIcon className="h-4 w-4" /> Add Employee
+              </>
+            )}
+          </button>
+        ) : null}
+      </div>
+
+      <div className="mt-4 flex gap-1 border-b border-border">
         <button
           type="button"
-          onClick={() => setShowAddForm((prev) => !prev)}
-          className="btn-premium bg-primary text-surface hover:bg-primary-600"
+          onClick={() => setTab("roster")}
+          className={`px-4 py-2 text-sm font-medium transition ${
+            tab === "roster"
+              ? "border-b-2 border-foreground text-foreground"
+              : "border-b-2 border-transparent text-muted hover:text-foreground"
+          }`}
         >
-          {showAddForm ? "Cancel" : "+ Add Employee"}
+          Roster
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("performance")}
+          className={`px-4 py-2 text-sm font-medium transition ${
+            tab === "performance"
+              ? "border-b-2 border-foreground text-foreground"
+              : "border-b-2 border-transparent text-muted hover:text-foreground"
+          }`}
+        >
+          Performance
         </button>
       </div>
 
-      {showAddForm ? (
+      {tab === "performance" ? (
+        <div className="mt-6">
+          <EmployeePerformance />
+        </div>
+      ) : null}
+
+      {tab === "roster" && stats ? (
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          <StatCard label="Total Employees" value={stats.total} icon={<EmployeesIcon />} />
+          <StatCard label="Active" value={stats.active} icon={<EmployeesIcon />} />
+          <StatCard label="Inactive" value={stats.inactive} icon={<EmployeesIcon />} />
+        </div>
+      ) : null}
+
+      {tab === "roster" ? (
+        <div className="mt-6 flex flex-col gap-3 border border-border bg-surface p-4 sm:flex-row sm:flex-wrap sm:items-end">
+          <label className="text-sm font-medium text-foreground sm:min-w-[200px] sm:flex-1">
+            Search
+            <input
+              type="text"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Name, mobile, or designation"
+              className={inputClasses}
+            />
+          </label>
+          <label className="text-sm font-medium text-foreground">
+            Status
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+              className={inputClasses}
+            >
+              <option value="all">All</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+        </div>
+      ) : null}
+
+      {tab === "roster" && showAddForm ? (
         <form
           onSubmit={handleCreate}
           className="mt-6 border border-border bg-surface p-5"
         >
-          <h2 className="font-display font-semibold text-foreground">New Employee</h2>
+          <h2 className="font-semibold text-foreground">New Employee</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="text-sm font-medium text-foreground">
               Name
@@ -245,6 +370,8 @@ export function EmployeesPage() {
         </form>
       ) : null}
 
+      {tab === "roster" ? (
+      <>
       <div className="mt-6 overflow-x-auto border border-border bg-surface">
         <table className="w-full text-sm">
           <thead>
@@ -299,6 +426,9 @@ export function EmployeesPage() {
           </tbody>
         </table>
       </div>
+      <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+      </>
+      ) : null}
     </div>
   );
 }

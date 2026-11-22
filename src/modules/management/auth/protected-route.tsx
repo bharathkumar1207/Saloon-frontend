@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from "react-router-dom";
-import { managementRoutes } from "../../../setup/routes";
+import { managementRoutes, managementHomeRoute } from "../../../setup/routes";
 import { useAuth } from "./auth-context";
 import type { UserRole } from "../../../apis/users-api";
 
@@ -23,7 +23,7 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to={managementRoutes.dashboard} replace />;
+    return <Navigate to={managementHomeRoute(user.role)} replace />;
   }
 
   return <Outlet />;

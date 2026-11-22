@@ -22,9 +22,9 @@ export function AboutPage() {
           <p className="eyebrow text-gold-600">Our Story</p>
           <h1 className="font-display mt-2 text-3xl font-semibold sm:text-4xl">About Us</h1>
           <p className="mt-4 max-w-lg text-muted">
-            Vismaya Unisex Salon is opening soon in Visakhapatnam, bringing hair, skin, nails,
-            makeup, and spa care together under one roof. Our promise is simple: premium,
-            hygienic, professional, and affordable care — for everyone.
+            Vismaya Unisex Salon brings hair, skin, nails, makeup, and spa care to our gated
+            community in Visakhapatnam — in our studio, or at your door with Vismaya At Home. Our
+            promise is simple: premium, hygienic, professional, and affordable care.
           </p>
         </div>
       </section>

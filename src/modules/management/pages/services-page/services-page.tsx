@@ -2,9 +2,17 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as servicesApi from "../../../../apis/services-api";
 import { ApiError } from "../../../../apis/api-client";
 import { resolveImageUrl } from "../../../../apis/api-client";
+import { EditIcon, TrashIcon, ServicesIcon, PlusIcon } from "../../../../shared/components/icons/icons";
+import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { Pagination } from "../../../../shared/components/pagination/pagination";
+import { Modal } from "../../../../shared/components/modal/modal";
+import { useToast } from "../../../../shared/components/toast/toast-context";
+import { useDebouncedValue } from "../../../../shared/lib/use-debounced-value";
 
 const inputClasses =
   "mt-1 w-full border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
+
+const PAGE_SIZE = 10;
 
 const emptyForm = {
   id: null as string | null,
@@ -17,28 +25,81 @@ const emptyForm = {
 };
 
 export function ServicesPage() {
+  const toast = useToast();
   const [services, setServices] = useState<servicesApi.Service[]>([]);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [stats, setStats] = useState<servicesApi.ServiceStats | null>(null);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [page, setPage] = useState(1);
+
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  function refresh() {
-    return servicesApi.listServices(true).then(setServices);
+  function refreshStats() {
+    servicesApi.getServiceStats().then(setStats);
+    servicesApi.listServiceCategories().then(setCategories);
+  }
+
+  function refreshList() {
+    setIsLoading(true);
+    return servicesApi
+      .listServicesPaged({
+        page,
+        pageSize: PAGE_SIZE,
+        search: debouncedSearch || undefined,
+        category: categoryFilter || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
+      })
+      .then((result) => {
+        setServices(result.items);
+        setTotal(result.total);
+      })
+      .finally(() => setIsLoading(false));
   }
 
   useEffect(() => {
-    refresh().finally(() => setIsLoading(false));
+    refreshStats();
   }, []);
+
+  const hasFilters = search.trim() !== "" || categoryFilter !== "" || statusFilter !== "all";
+
+  function clearFilters() {
+    setSearch("");
+    setCategoryFilter("");
+    setStatusFilter("all");
+  }
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, categoryFilter, statusFilter]);
+
+  useEffect(() => {
+    refreshList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, debouncedSearch, categoryFilter, statusFilter]);
 
   function resetForm() {
     setForm(emptyForm);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
-  function startEdit(service: servicesApi.Service) {
+  function openAddModal() {
+    resetForm();
+    setError(null);
+    setIsModalOpen(true);
+  }
+
+  function openEditModal(service: servicesApi.Service) {
     setForm({
       id: service.id,
       category: service.category,
@@ -49,6 +110,12 @@ export function ServicesPage() {
       imageUrl: service.image_url,
     });
     setError(null);
+    setIsModalOpen(true);
+  }
+
+  function closeModal() {
+    setIsModalOpen(false);
+    resetForm();
   }
 
   async function handleImageSelect(event: React.ChangeEvent<HTMLInputElement>) {
@@ -58,7 +125,11 @@ export function ServicesPage() {
     setIsUploading(true);
     setError(null);
     try {
-      const { url } = await servicesApi.uploadServiceImage(file);
+      const { url } = await servicesApi.uploadServiceImage(
+        file,
+        form.name.trim() || undefined,
+        form.category.trim() || undefined,
+      );
       setForm((prev) => ({ ...prev, imageUrl: url }));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to upload image.");
@@ -89,13 +160,19 @@ export function ServicesPage() {
 
       if (form.id) {
         await servicesApi.updateService(form.id, payload);
+        toast.success(`"${payload.name}" updated.`);
       } else {
         await servicesApi.createService(payload);
+        toast.success(`"${payload.name}" added.`);
       }
+      setIsModalOpen(false);
       resetForm();
-      await refresh();
+      await refreshList();
+      refreshStats();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to save service.");
+      const message = err instanceof ApiError ? err.message : "Failed to save service.";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -103,94 +180,173 @@ export function ServicesPage() {
 
   async function toggleActive(service: servicesApi.Service) {
     await servicesApi.updateService(service.id, { isActive: !service.is_active });
-    await refresh();
+    await refreshList();
+    refreshStats();
   }
 
   async function handleDelete(service: servicesApi.Service) {
     if (!confirm(`Delete "${service.name}"? This can't be undone.`)) return;
     await servicesApi.deleteService(service.id);
-    if (form.id === service.id) resetForm();
-    await refresh();
+    if (form.id === service.id) closeModal();
+    await refreshList();
+    refreshStats();
+    toast.success(`"${service.name}" deleted.`);
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <div>
-        <h1 className="font-display text-2xl font-semibold text-foreground">Services</h1>
-
-        <div className="mt-6 overflow-x-auto border border-border bg-surface">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-muted">
-                <th className="px-4 py-3 font-medium">Image</th>
-                <th className="px-4 py-3 font-medium">Category</th>
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 text-right font-medium">Price</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td className="px-4 py-4 text-muted" colSpan={6}>
-                    Loading…
-                  </td>
-                </tr>
-              ) : (
-                services.map((service) => (
-                  <tr key={service.id} className="border-b border-border last:border-0">
-                    <td className="px-4 py-3">
-                      {service.image_url ? (
-                        <img
-                          src={resolveImageUrl(service.image_url) ?? undefined}
-                          alt={service.name}
-                          className="h-10 w-10 rounded object-cover"
-                        />
-                      ) : (
-                        <div className="h-10 w-10 rounded bg-background" />
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-muted">{service.category}</td>
-                    <td className="px-4 py-3 text-foreground">{service.name}</td>
-                    <td className="px-4 py-3 text-right font-medium text-foreground">
-                      ₹{Number(service.price).toFixed(2)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleActive(service)}
-                        className={service.is_active ? "text-green-700" : "text-muted"}
-                      >
-                        {service.is_active ? "Active" : "Inactive"}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(service)}
-                        className="mr-3 text-xs text-primary-700 hover:underline"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(service)}
-                        className="text-xs text-muted hover:text-red-600"
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+    <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-semibold text-foreground">Services</h1>
+        <button
+          type="button"
+          onClick={openAddModal}
+          className="btn-premium flex items-center gap-1.5 self-start bg-primary text-surface hover:bg-primary-600 sm:self-auto"
+        >
+          <PlusIcon className="h-4 w-4" /> Add Service
+        </button>
       </div>
 
-      <div className="h-fit border border-border bg-surface p-5">
-        <h2 className="font-display font-semibold text-foreground">{form.id ? "Edit Service" : "Add Service"}</h2>
+      {stats ? (
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          <StatCard label="Total Services" value={stats.total} icon={<ServicesIcon />} />
+          <StatCard label="Categories" value={stats.categories} icon={<ServicesIcon />} />
+          <StatCard label="Active Services" value={stats.active} icon={<ServicesIcon />} />
+        </div>
+      ) : null}
+
+      <div className="mt-6 flex flex-col gap-3 border border-border bg-surface p-4 sm:flex-row sm:flex-wrap sm:items-end">
+        <label className="text-sm font-medium text-foreground sm:min-w-[200px] sm:flex-1">
+          Search
+          <input
+            type="text"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Service name"
+            className={`mt-1 ${inputClasses}`}
+          />
+        </label>
+        <label className="text-sm font-medium text-foreground">
+          Category
+          <select
+            value={categoryFilter}
+            onChange={(event) => setCategoryFilter(event.target.value)}
+            className={`mt-1 ${inputClasses}`}
+          >
+            <option value="">All categories</option>
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-foreground">
+          Status
+          <select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+            className={`mt-1 ${inputClasses}`}
+          >
+            <option value="all">All</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </label>
+        {hasFilters ? (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="self-start px-3 py-2 text-sm font-medium text-muted hover:text-foreground sm:self-auto"
+          >
+            Clear
+          </button>
+        ) : null}
+      </div>
+
+      {!isLoading && hasFilters ? (
+        <p className="mt-3 text-sm text-muted">Showing {total} matching services.</p>
+      ) : null}
+
+      <div className="mt-3 overflow-x-auto border border-border bg-surface">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border text-left text-muted">
+              <th className="px-4 py-3 font-medium">Image</th>
+              <th className="px-4 py-3 font-medium">Category</th>
+              <th className="px-4 py-3 font-medium">Name</th>
+              <th className="px-4 py-3 text-right font-medium">Price</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <tr>
+                <td className="px-4 py-4 text-muted" colSpan={6}>
+                  Loading…
+                </td>
+              </tr>
+            ) : services.length === 0 ? (
+              <tr>
+                <td className="px-4 py-4 text-muted" colSpan={6}>
+                  {hasFilters ? "No services match these filters." : "No services yet."}
+                </td>
+              </tr>
+            ) : (
+              services.map((service) => (
+                <tr key={service.id} className="border-b border-border last:border-0">
+                  <td className="px-4 py-3">
+                    {service.image_url ? (
+                      <img
+                        src={resolveImageUrl(service.image_url) ?? undefined}
+                        alt={service.name}
+                        className="h-10 w-10 rounded object-cover"
+                      />
+                    ) : (
+                      <div className="h-10 w-10 rounded bg-background" />
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-muted">{service.category}</td>
+                  <td className="px-4 py-3 text-foreground">{service.name}</td>
+                  <td className="px-4 py-3 text-right font-medium text-foreground">
+                    ₹{Number(service.price).toFixed(2)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleActive(service)}
+                      className={service.is_active ? "text-green-700" : "text-muted"}
+                    >
+                      {service.is_active ? "Active" : "Inactive"}
+                    </button>
+                  </td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(service)}
+                      className="mr-3 inline-flex items-center gap-1 text-xs text-primary-700 hover:underline"
+                    >
+                      <EditIcon className="h-3.5 w-3.5" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(service)}
+                      className="inline-flex items-center gap-1 text-xs text-muted hover:text-red-600"
+                    >
+                      <TrashIcon className="h-3.5 w-3.5" /> Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+
+      <Modal isOpen={isModalOpen} onClose={closeModal}>
+        <h2 className="font-semibold text-foreground">{form.id ? "Edit Service" : "Add Service"}</h2>
         <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
           <div>
             <span className="text-sm font-medium text-foreground">Image</span>
@@ -270,18 +426,16 @@ export function ServicesPage() {
             >
               {isSubmitting ? "Saving…" : form.id ? "Update Service" : "Add Service"}
             </button>
-            {form.id ? (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition hover:bg-background"
-              >
-                Cancel
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={closeModal}
+              className="border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition hover:bg-background"
+            >
+              Cancel
+            </button>
           </div>
         </form>
-      </div>
+      </Modal>
     </div>
   );
 }

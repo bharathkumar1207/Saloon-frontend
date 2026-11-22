@@ -3,7 +3,9 @@ import { useParams } from "react-router-dom";
 import * as billsApi from "../../../../apis/bills-api";
 import * as employeesApi from "../../../../apis/employees-api";
 import { Modal } from "../../../../shared/components/modal/modal";
+import { PrintPortal } from "../../../../shared/components/print-portal/print-portal";
 import { BillReceipt } from "../../components/bill-receipt/bill-receipt";
+import { formatDateTime } from "../../../../shared/lib/format-date";
 
 export function BillDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -36,14 +38,28 @@ export function BillDetailPage() {
     price: Number(item.price),
   }));
 
+  const subtotal = Number(bill.subtotal);
+  const discount = Number(bill.discount);
+  const discountPercent = subtotal > 0 ? (discount / subtotal) * 100 : 0;
+
   return (
     <div className="max-w-2xl">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-foreground">{bill.bill_number}</h1>
-          <p className="mt-1 text-sm text-muted">{new Date(bill.created_at).toLocaleString()}</p>
+          <h1 className="text-2xl font-semibold text-foreground">{bill.bill_number}</h1>
+          <p className="mt-1 text-sm text-muted">{formatDateTime(bill.created_at)}</p>
+          {bill.customer_name || bill.customer_phone || bill.customer_email ? (
+            <p className="mt-1 text-sm text-muted">
+              {bill.customer_name ?? "Walk-in"}
+              {bill.customer_phone ? ` · ${bill.customer_phone}` : ""}
+              {bill.customer_email ? ` · ${bill.customer_email}` : ""}
+            </p>
+          ) : null}
+          {bill.created_by_name ? (
+            <p className="mt-1 text-sm text-muted">Billed by {bill.created_by_name}</p>
+          ) : null}
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setShowPreview(true)}
@@ -91,13 +107,17 @@ export function BillDetailPage() {
             <span>₹{Number(bill.subtotal).toFixed(2)}</span>
           </div>
           <div className="flex justify-between text-muted">
-            <span>Discount</span>
-            <span>-₹{Number(bill.discount).toFixed(2)}</span>
+            <span>Discount{discountPercent > 0 ? ` (${discountPercent.toFixed(2)}%)` : ""}</span>
+            <span>-₹{discount.toFixed(2)}</span>
           </div>
-          <div className="flex justify-between text-muted">
-            <span>Tax</span>
-            <span>₹{Number(bill.tax).toFixed(2)}</span>
-          </div>
+          {bill.tax.map((component) => (
+            <div key={component.name} className="flex justify-between text-muted">
+              <span>
+                {component.name} ({component.percent}%)
+              </span>
+              <span>₹{component.amount.toFixed(2)}</span>
+            </div>
+          ))}
           <div className="flex justify-between text-lg font-semibold text-foreground">
             <span>Total</span>
             <span>₹{Number(bill.total).toFixed(2)}</span>
@@ -115,10 +135,14 @@ export function BillDetailPage() {
         <BillReceipt
           billNumber={bill.bill_number}
           createdAt={bill.created_at}
+          customerName={bill.customer_name}
+          customerPhone={bill.customer_phone}
+          customerEmail={bill.customer_email}
           items={receiptItems}
-          subtotal={Number(bill.subtotal)}
-          discount={Number(bill.discount)}
-          tax={Number(bill.tax)}
+          subtotal={subtotal}
+          discount={discount}
+          discountPercent={discountPercent}
+          tax={bill.tax}
           total={Number(bill.total)}
           paymentMethod={bill.payment_method}
         />
@@ -127,18 +151,24 @@ export function BillDetailPage() {
       {/* Always-mounted, off-screen copy that only becomes visible for the
           print job itself (see .print-receipt rules in index.css), so
           "Print Bill" works without needing the preview modal open. */}
-      <div className="print-receipt pointer-events-none absolute top-0 left-[-9999px]">
-        <BillReceipt
-          billNumber={bill.bill_number}
-          createdAt={bill.created_at}
-          items={receiptItems}
-          subtotal={Number(bill.subtotal)}
-          discount={Number(bill.discount)}
-          tax={Number(bill.tax)}
-          total={Number(bill.total)}
-          paymentMethod={bill.payment_method}
-        />
-      </div>
+      <PrintPortal>
+        <div className="print-receipt pointer-events-none absolute top-0 left-[-9999px]">
+          <BillReceipt
+            billNumber={bill.bill_number}
+            createdAt={bill.created_at}
+            customerName={bill.customer_name}
+            customerPhone={bill.customer_phone}
+            customerEmail={bill.customer_email}
+            items={receiptItems}
+            subtotal={subtotal}
+            discount={discount}
+            discountPercent={discountPercent}
+            tax={bill.tax}
+            total={Number(bill.total)}
+            paymentMethod={bill.payment_method}
+          />
+        </div>
+      </PrintPortal>
     </div>
   );
 }

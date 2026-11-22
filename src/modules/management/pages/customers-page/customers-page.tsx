@@ -1,28 +1,87 @@
 import { useEffect, useState, type FormEvent } from "react";
 import * as customersApi from "../../../../apis/customers-api";
 import { ApiError } from "../../../../apis/api-client";
+import { isValidPhone, PHONE_ERROR_MESSAGE } from "../../../../shared/lib/phone";
+import { useDebouncedValue } from "../../../../shared/lib/use-debounced-value";
+import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { Pagination } from "../../../../shared/components/pagination/pagination";
+import { Modal } from "../../../../shared/components/modal/modal";
+import { useToast } from "../../../../shared/components/toast/toast-context";
+import { CustomersIcon, PlusIcon, EditIcon, TrashIcon } from "../../../../shared/components/icons/icons";
+
+const PAGE_SIZE = 20;
 
 const inputClasses =
-  "mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
+  "mt-1 w-full border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
 
 const emptyForm = { name: "", phone: "", email: "", address: "", notes: "" };
 
 export function CustomersPage() {
+  const toast = useToast();
   const [customers, setCustomers] = useState<customersApi.Customer[]>([]);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [stats, setStats] = useState<customersApi.CustomerStats | null>(null);
+
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
+  const [page, setPage] = useState(1);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function refresh() {
-    return customersApi.listCustomers().then(setCustomers);
+  function refreshStats() {
+    customersApi.getCustomerStats().then(setStats);
+  }
+
+  function refreshList() {
+    setIsLoading(true);
+    return customersApi
+      .listCustomersPaged({ page, pageSize: PAGE_SIZE, search: debouncedSearch || undefined })
+      .then((result) => {
+        setCustomers(result.items);
+        setTotal(result.total);
+      })
+      .finally(() => setIsLoading(false));
   }
 
   useEffect(() => {
-    refresh().finally(() => setIsLoading(false));
+    refreshStats();
   }, []);
 
-  async function handleCreate(event: FormEvent) {
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
+
+  useEffect(() => {
+    refreshList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, debouncedSearch]);
+
+  function openAddModal() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setError(null);
+    setIsModalOpen(true);
+  }
+
+  function openEditModal(customer: customersApi.Customer) {
+    setEditingId(customer.id);
+    setForm({
+      name: customer.name,
+      phone: customer.phone,
+      email: customer.email ?? "",
+      address: customer.address?.line1 ?? "",
+      notes: customer.notes ?? "",
+    });
+    setError(null);
+    setIsModalOpen(true);
+  }
+
+  async function handleSave(event: FormEvent) {
     event.preventDefault();
     setError(null);
 
@@ -30,74 +89,181 @@ export function CustomersPage() {
       setError("Name and phone are required.");
       return;
     }
+    if (!isValidPhone(form.phone)) {
+      setError(PHONE_ERROR_MESSAGE);
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      await customersApi.createCustomer({
+      const payload = {
         name: form.name.trim(),
         phone: form.phone.trim(),
         email: form.email.trim() || null,
-        address: form.address.trim() || null,
+        address: form.address.trim() ? { line1: form.address.trim() } : null,
         notes: form.notes.trim() || null,
-      });
+      };
+      if (editingId) {
+        await customersApi.updateCustomer(editingId, payload);
+        toast.success("Customer updated.");
+      } else {
+        await customersApi.createCustomer(payload);
+        toast.success("Customer added.");
+      }
+      setIsModalOpen(false);
       setForm(emptyForm);
-      await refresh();
+      setEditingId(null);
+      await refreshList();
+      refreshStats();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to add customer.");
+      const message = err instanceof ApiError ? err.message : "Failed to save customer.";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Customers</h1>
-        <p className="mt-1 text-sm text-muted">
-          Saved customer records — reusable across appointments.
-        </p>
+  async function handleDelete(customer: customersApi.Customer) {
+    if (!confirm(`Delete "${customer.name}"? This can't be undone.`)) return;
+    try {
+      await customersApi.deleteCustomer(customer.id);
+      toast.success(`"${customer.name}" deleted.`);
+      await refreshList();
+      refreshStats();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to delete customer.");
+    }
+  }
 
-        <div className="mt-6 overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-muted">
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">Phone</th>
-                <th className="px-4 py-3 font-medium">Email</th>
-                <th className="px-4 py-3 font-medium">Address</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td className="px-4 py-4 text-muted" colSpan={4}>
-                    Loading…
-                  </td>
+  return (
+    <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">Customers</h1>
+          <p className="mt-1 text-sm text-muted">Saved customer records — reusable across appointments.</p>
+        </div>
+        <button
+          type="button"
+          onClick={openAddModal}
+          className="btn-premium flex items-center gap-1.5 self-start bg-primary text-surface hover:bg-primary-600 sm:self-auto"
+        >
+          <PlusIcon className="h-4 w-4" /> Add Customer
+        </button>
+      </div>
+
+      {stats ? (
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          <StatCard label="Total Customers" value={stats.total} icon={<CustomersIcon />} />
+          <StatCard label="New Today" value={stats.today} icon={<CustomersIcon />} />
+          <StatCard label="New This Month" value={stats.month} icon={<CustomersIcon />} />
+        </div>
+      ) : null}
+
+      <div className="mt-6 border border-border bg-surface p-4">
+        <label className="text-sm font-medium text-foreground sm:max-w-sm">
+          Search
+          <input
+            type="text"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Name, phone, or email"
+            className={inputClasses}
+          />
+        </label>
+      </div>
+
+      {!isLoading && search.trim() ? (
+        <p className="mt-3 text-sm text-muted">Showing {total} matching customers.</p>
+      ) : null}
+
+      {isLoading ? (
+        <p className="mt-3 text-muted">Loading…</p>
+      ) : customers.length === 0 ? (
+        <p className="mt-3 border border-border bg-surface p-4 text-muted">
+          {search.trim() ? "No customers match this search." : "No customers yet."}
+        </p>
+      ) : (
+        <>
+          {/* Mobile: stacked cards instead of a horizontally-scrolling table. */}
+          <div className="mt-3 flex flex-col gap-3 sm:hidden">
+            {customers.map((customer) => (
+              <div key={customer.id} className="border border-border bg-surface p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium text-foreground">{customer.name}</p>
+                  <div className="flex shrink-0 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(customer)}
+                      className="inline-flex items-center gap-1 text-xs text-primary-700"
+                    >
+                      <EditIcon className="h-3.5 w-3.5" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(customer)}
+                      className="inline-flex items-center gap-1 text-xs text-muted hover:text-red-600"
+                    >
+                      <TrashIcon className="h-3.5 w-3.5" /> Delete
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-1 text-sm text-muted">{customer.phone}</p>
+                {customer.email ? <p className="text-sm text-muted">{customer.email}</p> : null}
+                {customer.address?.line1 ? (
+                  <p className="mt-1 text-xs text-muted">{customer.address.line1}</p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-3 hidden overflow-x-auto border border-border bg-surface sm:block">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-muted">
+                  <th className="px-4 py-3 font-medium">Name</th>
+                  <th className="px-4 py-3 font-medium">Phone</th>
+                  <th className="px-4 py-3 font-medium">Email</th>
+                  <th className="px-4 py-3 font-medium">Address</th>
+                  <th className="px-4 py-3 font-medium"></th>
                 </tr>
-              ) : customers.length === 0 ? (
-                <tr>
-                  <td className="px-4 py-4 text-muted" colSpan={4}>
-                    No customers yet.
-                  </td>
-                </tr>
-              ) : (
-                customers.map((customer) => (
+              </thead>
+              <tbody>
+                {customers.map((customer) => (
                   <tr key={customer.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 text-foreground">{customer.name}</td>
                     <td className="px-4 py-3 text-muted">{customer.phone}</td>
                     <td className="px-4 py-3 text-muted">{customer.email ?? "—"}</td>
-                    <td className="px-4 py-3 text-muted">{customer.address ?? "—"}</td>
+                    <td className="px-4 py-3 text-muted">{customer.address?.line1 ?? "—"}</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(customer)}
+                        className="mr-3 inline-flex items-center gap-1 text-xs text-primary-700 hover:underline"
+                      >
+                        <EditIcon className="h-3.5 w-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(customer)}
+                        className="inline-flex items-center gap-1 text-xs text-muted hover:text-red-600"
+                      >
+                        <TrashIcon className="h-3.5 w-3.5" /> Delete
+                      </button>
+                    </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-      <div className="h-fit rounded-lg border border-border bg-surface p-5">
-        <h2 className="font-semibold text-foreground">Add Customer</h2>
-        <form onSubmit={handleCreate} className="mt-4 flex flex-col gap-3">
+          <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+        </>
+      )}
+
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
+        <h2 className="font-semibold text-foreground">{editingId ? "Edit Customer" : "Add Customer"}</h2>
+        <form onSubmit={handleSave} className="mt-4 flex flex-col gap-3">
           <label className="text-sm font-medium text-foreground">
             Name
             <input
@@ -142,15 +308,24 @@ export function CustomersPage() {
 
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-surface transition hover:bg-primary-600 disabled:opacity-60"
-          >
-            {isSubmitting ? "Adding…" : "Add Customer"}
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="btn-premium flex-1 bg-primary text-surface hover:bg-primary-600 disabled:opacity-60"
+            >
+              {isSubmitting ? "Saving…" : editingId ? "Save Changes" : "Add Customer"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition hover:bg-background"
+            >
+              Cancel
+            </button>
+          </div>
         </form>
-      </div>
+      </Modal>
     </div>
   );
 }

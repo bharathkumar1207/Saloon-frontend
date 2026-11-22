@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import * as billsApi from "../../../../apis/bills-api";
 import * as appointmentsApi from "../../../../apis/appointments-api";
 import { managementRoutes } from "../../../../setup/routes";
 import { useAuth } from "../../auth/auth-context";
+import { ButtonLink } from "../../../../shared/components/button/button";
+import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { formatDateTime } from "../../../../shared/lib/format-date";
+import {
+  BillingIcon as RevenueIcon,
+  BillsIcon,
+  AppointmentsIcon,
+  PlusIcon,
+} from "../../../../shared/components/icons/icons";
 
 function startOfToday(): Date {
   const d = new Date();
@@ -42,49 +50,36 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="font-display text-2xl font-semibold text-foreground">Welcome back, {user?.name}</h1>
+        <h1 className="text-2xl font-semibold text-foreground">Welcome back, {user?.name}</h1>
         <p className="mt-1 text-sm text-muted">Here's what's happening today.</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="border border-border bg-surface p-5">
-          <p className="eyebrow text-muted">Today's Revenue</p>
-          <p className="font-display mt-2 text-2xl font-semibold text-foreground">
-            ₹{todaysRevenue.toFixed(2)}
-          </p>
-        </div>
-        <div className="border border-border bg-surface p-5">
-          <p className="eyebrow text-muted">Today's Bills</p>
-          <p className="font-display mt-2 text-2xl font-semibold text-foreground">
-            {todaysBills.length}
-          </p>
-        </div>
-        <div className="border border-border bg-surface p-5">
-          <p className="eyebrow text-muted">Today's Appointments</p>
-          <p className="font-display mt-2 text-2xl font-semibold text-foreground">
-            {todaysAppointments.length}
-          </p>
-        </div>
+        <StatCard
+          label="Today's Revenue"
+          value={`₹${todaysRevenue.toFixed(2)}`}
+          icon={<RevenueIcon />}
+        />
+        <StatCard label="Today's Bills" value={todaysBills.length} icon={<BillsIcon />} />
+        <StatCard
+          label="Today's Appointments"
+          value={todaysAppointments.length}
+          icon={<AppointmentsIcon />}
+        />
       </div>
 
-      <div className="flex gap-3">
-        <Link
-          to={managementRoutes.billing}
-          className="btn-premium bg-primary text-surface hover:bg-primary-600"
-        >
-          + New Bill
-        </Link>
-        <Link
-          to={managementRoutes.appointments}
-          className="border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition hover:bg-background"
-        >
-          + New Appointment
-        </Link>
+      <div className="flex flex-wrap gap-3">
+        <ButtonLink to={managementRoutes.billing} variant="primary" className="gap-1.5">
+          <PlusIcon className="h-4 w-4" /> New Bill
+        </ButtonLink>
+        <ButtonLink to={managementRoutes.appointments} variant="secondary" className="gap-1.5">
+          <PlusIcon className="h-4 w-4" /> New Appointment
+        </ButtonLink>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="border border-border bg-surface p-5">
-          <h2 className="font-display font-semibold text-foreground">Revenue by Employee</h2>
+          <h2 className="font-semibold text-foreground">Revenue by Employee</h2>
           <table className="mt-3 w-full text-sm">
             <tbody>
               {revenue.map((row) => (
@@ -101,18 +96,13 @@ export function DashboardPage() {
         </div>
 
         <div className="border border-border bg-surface p-5">
-          <h2 className="font-display font-semibold text-foreground">Recent Bills</h2>
+          <h2 className="font-semibold text-foreground">Recent Bills</h2>
           <table className="mt-3 w-full text-sm">
             <tbody>
               {bills.slice(0, 8).map((bill) => (
                 <tr key={bill.id} className="border-t border-border">
                   <td className="py-2 text-foreground">{bill.bill_number}</td>
-                  <td className="py-2 text-muted">
-                    {new Date(bill.created_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </td>
+                  <td className="py-2 text-muted">{formatDateTime(bill.created_at)}</td>
                   <td className="py-2 text-right font-medium text-primary-700">
                     ₹{Number(bill.total).toFixed(2)}
                   </td>
