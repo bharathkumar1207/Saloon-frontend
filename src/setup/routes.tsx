@@ -26,6 +26,7 @@ export const managementRoutes = {
   expenses: "/admin/expenses",
   backup: "/admin/backup",
   whatsappSettings: "/admin/whatsapp-settings",
+  activityLogs: "/admin/activity-logs",
   settings: "/admin/settings",
 } as const;
 

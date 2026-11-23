@@ -16,6 +16,7 @@ import {
   SettingsIcon,
   BackupIcon,
   WhatsappIcon,
+  LogsIcon,
   LogoutIcon,
 } from "../../../../shared/components/icons/icons";
 
@@ -229,6 +230,13 @@ export function Sidebar({ isMenuOpen, onClose, isCollapsed }: SidebarProps) {
                   to={managementRoutes.whatsappSettings}
                   icon={<WhatsappIcon />}
                   label="WhatsApp Settings"
+                  collapsed={isCollapsed}
+                  onClick={onClose}
+                />
+                <NavItem
+                  to={managementRoutes.activityLogs}
+                  icon={<LogsIcon />}
+                  label="Activity Logs"
                   collapsed={isCollapsed}
                   onClick={onClose}
                 />

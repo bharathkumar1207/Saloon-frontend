@@ -17,6 +17,7 @@ const PAGE_TITLES: { path: string; title: string }[] = [
   { path: managementRoutes.expenses, title: "Expenses" },
   { path: managementRoutes.backup, title: "Backup & Restore" },
   { path: managementRoutes.whatsappSettings, title: "WhatsApp Settings" },
+  { path: managementRoutes.activityLogs, title: "Activity Logs" },
   { path: managementRoutes.settings, title: "Settings" },
 ];
 

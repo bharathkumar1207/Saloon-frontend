@@ -130,6 +130,16 @@ export function WhatsappIcon(props: IconProps) {
   );
 }
 
+export function LogsIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M6 3.5h9l3 3V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20V4a.5.5 0 0 1 .5-.5Z" />
+      <path d="M15 3.5V6.5a.5.5 0 0 0 .5.5h3" />
+      <path d="M8.5 12h7M8.5 15h7M8.5 9h3.5" />
+    </svg>
+  );
+}
+
 export function PlusIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

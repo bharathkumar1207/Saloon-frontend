@@ -25,6 +25,7 @@ import { ExpensesPage } from "../modules/management/pages/expenses-page/expenses
 import { SettingsPage } from "../modules/management/pages/settings-page/settings-page";
 import { BackupPage } from "../modules/management/pages/backup-page/backup-page";
 import { WhatsappSettingsPage } from "../modules/management/pages/whatsapp-settings-page/whatsapp-settings-page";
+import { ActivityLogsPage } from "../modules/management/pages/activity-logs-page/activity-logs-page";
 
 export function RoutesManager() {
   return (
@@ -69,6 +70,7 @@ export function RoutesManager() {
           <Route path={managementRoutes.expenses} element={<ExpensesPage />} />
           <Route path={managementRoutes.backup} element={<BackupPage />} />
           <Route path={managementRoutes.whatsappSettings} element={<WhatsappSettingsPage />} />
+          <Route path={managementRoutes.activityLogs} element={<ActivityLogsPage />} />
         </Route>
       </Route>
     </Routes>
