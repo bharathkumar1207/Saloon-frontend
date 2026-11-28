@@ -1,100 +1,178 @@
-import { useEffect, useState } from "react";
-import * as servicesApi from "../../../../apis/services-api";
-import { resolveImageUrl } from "../../../../apis/api-client";
-import { groupServicesByCategory } from "../../../../shared/lib/group-services";
-import { ImagePlaceholder } from "../../../../shared/components/image-placeholder/image-placeholder";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import type { ServiceCategoryGroup } from "../../../../shared/lib/group-services";
+import { CONTACT_PHONE_DISPLAY } from "../../../../setup/site-config";
+import { CategoryMedia } from "../../components/category-media/category-media";
+import { CtaBand } from "../../components/cta-band/cta-band";
+import { containerClasses, HeaderStats, PageHeader } from "../../components/section/section";
+import {
+  categorySlug,
+  sharedDescription,
+  withoutPriceNote,
+  useServiceCatalog,
+} from "../../lib/catalog";
 
-// Cosmetic only — no accent field in the data, just a visual nod for the
-// obviously-gendered category names.
-function accentFor(category: string): "gold" | "silver" | undefined {
-  const lower = category.toLowerCase();
-  if (lower.includes("women")) return "gold";
-  if (lower.includes("men")) return "silver";
-  return undefined;
+// Navbar (h-16 / sm:h-20) + this page's sticky category bar sit above each
+// category heading, so anchors and the active-category check offset by it.
+const ACTIVE_OFFSET_PX = 200;
+
+function CategoryBlock({ group }: { group: ServiceCategoryGroup }) {
+  const slug = categorySlug(group.category);
+  const note = withoutPriceNote(sharedDescription(group));
+
+  return (
+    <div
+      id={slug}
+      className="grid scroll-mt-36 gap-8 border-t border-ink-100 py-12 first:border-t-0 first:pt-0 sm:scroll-mt-40 sm:py-16 lg:grid-cols-12 lg:gap-14"
+    >
+      <aside className="lg:col-span-4">
+        <div className="flex items-center gap-5 lg:sticky lg:top-44 lg:block">
+          <CategoryMedia group={group} className="w-24 shrink-0 rounded-2xl sm:w-32 lg:w-full lg:rounded-3xl" />
+          <div className="min-w-0 lg:mt-6">
+            <p className="eyebrow text-ink-500">{group.services.length} services</p>
+            <h2 className="font-display mt-2 text-2xl leading-tight font-semibold text-foreground sm:text-3xl">
+              {group.category}
+            </h2>
+            {note ? <p className="mt-3 hidden text-xs leading-relaxed text-muted lg:block">{note}</p> : null}
+          </div>
+        </div>
+      </aside>
+
+      <div className="lg:col-span-8">
+        <ul className="grid sm:grid-cols-2 sm:gap-x-10">
+          {group.services.map((service) => {
+            const description = withoutPriceNote(service.description);
+            const ownNote = description && description !== note ? description : null;
+            return (
+              <li key={service.id} className="border-b border-ink-100 py-4">
+                <p className="text-[0.95rem] font-medium text-foreground">{service.name}</p>
+                {ownNote ? <p className="mt-1 text-xs leading-relaxed text-muted">{ownNote}</p> : null}
+              </li>
+            );
+          })}
+        </ul>
+        {note ? <p className="mt-4 text-xs leading-relaxed text-muted lg:hidden">{note}</p> : null}
+      </div>
+    </div>
+  );
 }
 
 export function ServicesPage() {
-  const [services, setServices] = useState<servicesApi.Service[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { groups, status } = useServiceCatalog();
+  const { hash } = useLocation();
+  const [activeSlug, setActiveSlug] = useState<string | null>(null);
+  const navRef = useRef<HTMLDivElement>(null);
+
+  const slugs = groups.map((group) => categorySlug(group.category));
+  const currentSlug = activeSlug ?? slugs[0] ?? null;
+  const totalServices = groups.reduce((count, group) => count + group.services.length, 0);
+
+  // A link like /services#womens-hair arrives before the catalog has
+  // rendered, so the browser's own anchor jump has nothing to land on yet.
+  useEffect(() => {
+    if (status !== "ready" || !hash) return;
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+  }, [status, hash]);
 
   useEffect(() => {
-    servicesApi
-      .listServiceCatalog()
-      .then(setServices)
-      .catch(() => setServices([]))
-      .finally(() => setIsLoading(false));
-  }, []);
+    if (status !== "ready") return;
+    const ids = groups.map((group) => categorySlug(group.category));
+    function updateActive() {
+      let current = ids[0];
+      for (const id of ids) {
+        const element = document.getElementById(id);
+        if (element && element.getBoundingClientRect().top <= ACTIVE_OFFSET_PX) current = id;
+      }
+      setActiveSlug(current);
+    }
+    window.addEventListener("scroll", updateActive, { passive: true });
+    return () => window.removeEventListener("scroll", updateActive);
+  }, [status, groups]);
 
-  const groups = groupServicesByCategory(services);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || !currentSlug) return;
+    const pill = nav.querySelector<HTMLElement>(`[data-slug="${currentSlug}"]`);
+    if (pill) {
+      nav.scrollTo({ left: pill.offsetLeft - nav.clientWidth / 2 + pill.clientWidth / 2, behavior: "smooth" });
+    }
+  }, [currentSlug]);
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-16">
-      <p className="eyebrow text-gold-600">Menu</p>
-      <h1 className="font-display mt-2 text-3xl font-semibold sm:text-4xl">Our Services</h1>
-      <p className="mt-2 text-muted">
-        Hair, skin, nails, makeup, and spa care for men and women. Prices shown are starting
-        prices — final pricing may vary by length, density, product, and technique.
-      </p>
+    <>
+      <PageHeader
+        eyebrow="Our menu"
+        title="Our services"
+        description="Hair, skin, nails, makeup and spa care for men and women. Ask our team for pricing - it depends on your hair, the products and the technique."
+        aside={
+          status === "ready" && groups.length > 0 ? (
+            <HeaderStats
+              stats={[
+                { value: totalServices, label: "Services" },
+                { value: groups.length, label: "Specialities" },
+                { value: "M & W", label: "Unisex menu" },
+              ]}
+            />
+          ) : null
+        }
+      />
 
-      {isLoading ? (
-        <p className="mt-10 text-sm text-muted">Loading…</p>
-      ) : groups.length === 0 ? (
-        <p className="mt-10 text-sm text-muted">Our price list is being updated — check back soon.</p>
-      ) : (
-        <div className="mt-10 flex flex-col gap-10">
-          {groups.map((group) => {
-            const accent = accentFor(group.category);
-            const accentBorder =
-              accent === "gold" ? "border-gold-400" : accent === "silver" ? "border-silver-400" : "border-border";
-            const accentPrice =
-              accent === "gold" ? "text-gold-600" : accent === "silver" ? "text-silver-700" : "text-primary-700";
-            const image = group.services.find((service) => service.image_url)?.image_url ?? null;
-
-            return (
-              <div
-                key={group.category}
-                className={`grid gap-6 border ${accentBorder} bg-surface p-6 md:grid-cols-[220px_1fr]`}
-              >
-                {image ? (
-                  <img
-                    src={resolveImageUrl(image) ?? undefined}
-                    alt={group.category}
-                    className="mx-auto h-40 w-40 object-cover md:mx-0 md:h-auto md:w-full md:aspect-square"
-                  />
-                ) : (
-                  <ImagePlaceholder
-                    label={group.category}
-                    ratio="aspect-square"
-                    className="mx-auto h-40 w-40 md:mx-0 md:h-auto md:w-full"
-                  />
-                )}
-                <div>
-                  <h2 className="font-display text-xl font-semibold text-foreground">{group.category}</h2>
-                  <ul className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-                    {group.services.map((service) => (
-                      <li key={service.id} className="flex items-end gap-2 text-sm">
-                        <span className="text-foreground">
-                          {service.name}
-                          {service.description ? (
-                            <span className="block text-xs text-muted">{service.description}</span>
-                          ) : null}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="mb-1 h-0 flex-1 border-b border-dotted border-border"
-                        />
-                        <span className={`shrink-0 font-medium ${accentPrice}`}>
-                          ₹{Number(service.price).toFixed(0)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            );
-          })}
+      {status === "ready" && groups.length > 0 ? (
+        <div className="sticky top-16 z-30 border-b border-ink-100 bg-white/90 backdrop-blur-md sm:top-20">
+          <div
+            ref={navRef}
+            className={`${containerClasses} flex gap-2 overflow-x-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+          >
+            {groups.map((group) => {
+              const slug = categorySlug(group.category);
+              const isActive = slug === currentSlug;
+              return (
+                <a
+                  key={slug}
+                  href={`#${slug}`}
+                  data-slug={slug}
+                  aria-current={isActive ? "true" : undefined}
+                  className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition ${
+                    isActive ? "bg-ink-900 text-white" : "bg-canvas text-ink-600 hover:bg-ink-100 hover:text-ink-900"
+                  }`}
+                >
+                  {group.category}
+                </a>
+              );
+            })}
+          </div>
         </div>
-      )}
-    </section>
+      ) : null}
+
+      <section className="bg-white">
+        <div className={`${containerClasses} py-14 sm:py-20`}>
+          {status === "loading" ? (
+            <div className="grid animate-pulse gap-10 lg:grid-cols-12">
+              <div className="aspect-square rounded-3xl bg-ink-100 lg:col-span-4" />
+              <div className="space-y-4 lg:col-span-8">
+                {Array.from({ length: 8 }, (_, index) => (
+                  <div key={index} className="h-10 rounded-lg bg-ink-100" />
+                ))}
+              </div>
+            </div>
+          ) : status === "error" || groups.length === 0 ? (
+            <div className="mx-auto max-w-lg py-10 text-center">
+              <h2 className="font-display text-2xl font-semibold text-foreground">Our menu is being updated</h2>
+              <p className="mt-3 text-sm text-muted">
+                We couldn't load our services just now. Call or WhatsApp us on {CONTACT_PHONE_DISPLAY} and
+                we'll help you choose.
+              </p>
+            </div>
+          ) : (
+            groups.map((group) => <CategoryBlock key={group.category} group={group} />)
+          )}
+        </div>
+      </section>
+
+      <CtaBand
+        title="Not sure what to choose?"
+        description="Tell us what you're looking for and our stylists will recommend the right service for your hair and skin."
+      />
+    </>
   );
 }

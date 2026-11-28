@@ -1,5 +1,8 @@
+import { maskEmail, maskPhone } from "../../../../shared/lib/mask";
+import { BRAND_NAME, COMPANY_LINE } from "../../../../setup/site-config";
 import { CONTACT_ADDRESS, CONTACT_PHONE_DISPLAY } from "../../../../setup/site-config";
 import { QrCode } from "../../../../shared/components/qr-code/qr-code";
+import { APP_TIME_ZONE } from "../../../../shared/lib/time-zone";
 import { getReviewUrl } from "../../../../shared/lib/review-url";
 import type { TaxComponent } from "../../../../apis/bills-api";
 
@@ -59,19 +62,21 @@ export function BillReceipt({
   const mergedItems = mergeByDescription(items);
 
   return (
-    <div className="w-80 bg-white p-4 font-mono text-xs text-black">
+    <div className="bill-receipt w-80 bg-white p-4 font-mono text-xs text-black">
       <div className="text-center">
-        <p className="text-sm font-bold">Vismaya Unisex Salon</p>
+        <p className="text-sm font-bold">{BRAND_NAME}</p>
+        <p className="text-[10px]">({COMPANY_LINE})</p>
         <p>{CONTACT_ADDRESS}</p>
         <p>{CONTACT_PHONE_DISPLAY}</p>
       </div>
 
       <div className="mt-3 border-t border-dashed border-black pt-2">
         <p>Bill #: {billNumber}</p>
-        <p>Date: {new Date(createdAt).toLocaleString()}</p>
+        <p>Date: {new Date(createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}</p>
         {customerName ? <p>Customer: {customerName}</p> : null}
-        {customerPhone ? <p>Phone: {customerPhone}</p> : null}
-        {customerEmail ? <p>Email: {customerEmail}</p> : null}
+        {/* Masked on paper too, like card numbers on receipts. */}
+        {customerPhone ? <p>Phone: {maskPhone(customerPhone)}</p> : null}
+        {customerEmail ? <p>Email: {maskEmail(customerEmail)}</p> : null}
       </div>
 
       <table className="mt-3 w-full border-t border-dashed border-black pt-2">

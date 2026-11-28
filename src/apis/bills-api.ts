@@ -103,6 +103,9 @@ export type CreateBillInput = {
   // from tax-settings-api. The actual ₹ amounts are always computed
   // server-side from the real subtotal/discount.
   taxComponents?: TaxComponentConfig[];
+  // Phone matched a saved customer and staff chose to overwrite their
+  // saved name/email with what's typed on this bill.
+  updateCustomerDetails?: boolean;
   paymentMethod?: PaymentMethod;
   paymentStatus?: PaymentStatus;
   items: CreateBillItemInput[];
@@ -115,8 +118,12 @@ export function createBill(input: CreateBillInput): Promise<{ bill: Bill; items:
   });
 }
 
-export function sendBillWhatsapp(id: string): Promise<void> {
-  return adminApiClient<void>("/api/bills/send-whatsapp", { method: "POST", body: { id } });
+// "consent_requested": the customer hasn't accepted WhatsApp messages yet, so
+// they were sent the consent link and the bill goes out once they accept.
+export type SendBillOutcome = "sent" | "consent_requested" | "awaiting_consent";
+
+export function sendBillWhatsapp(id: string): Promise<{ outcome: SendBillOutcome }> {
+  return adminApiClient<{ outcome: SendBillOutcome }>("/api/bills/send-whatsapp", { method: "POST", body: { id } });
 }
 
 export type EmployeeRevenue = {
@@ -133,5 +140,14 @@ export function getRevenueByEmployee(range?: {
   return adminApiClient<EmployeeRevenue[]>("/api/bills/revenue-by-employee", {
     method: "POST",
     body: range ?? {},
+  });
+}
+
+// Real customer phone/email on a bill (lists and details show them masked).
+// The server logs every call.
+export function revealBillContact(id: string): Promise<{ phone: string | null; email: string | null }> {
+  return adminApiClient<{ phone: string | null; email: string | null }>("/api/bills/reveal", {
+    method: "POST",
+    body: { id },
   });
 }

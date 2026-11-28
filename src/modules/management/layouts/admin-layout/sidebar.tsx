@@ -1,7 +1,11 @@
-import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { COMPANY_NAME } from "../../../../setup/site-config";
+import { useEffect, useState, type ReactNode } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { managementRoutes } from "../../../../setup/routes";
 import { useAuth } from "../../auth/auth-context";
+import { initialsOf } from "../../../../shared/lib/initials";
+import * as contactMessagesApi from "../../../../apis/contact-messages-api";
+import { CONTACT_MESSAGES_CHANGED_EVENT } from "../../pages/messages-page/messages-events";
 import {
   DashboardIcon,
   BillingIcon,
@@ -18,7 +22,11 @@ import {
   WhatsappIcon,
   LogsIcon,
   LogoutIcon,
+  MessagesIcon,
 } from "../../../../shared/components/icons/icons";
+
+const BUSINESS_NAME = COMPANY_NAME;
+
 
 function NavGroup({
   label,
@@ -30,12 +38,12 @@ function NavGroup({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
       {/* Always rendered — collapsing is a desktop (lg:) icon-rail thing
           only. The mobile drawer always shows full labels regardless of
           the desktop collapsed state. */}
       <p
-        className={`px-3 text-[0.65rem] font-semibold tracking-wide text-ink-400 uppercase ${
+        className={`mb-1 px-3 text-xs font-medium text-ink-400 ${
           collapsed ? "lg:hidden" : ""
         }`}
       >
@@ -52,28 +60,78 @@ function NavItem({
   label,
   collapsed,
   onClick,
+  badge = 0,
 }: {
   to: string;
   icon: ReactNode;
   label: string;
   collapsed: boolean;
   onClick: () => void;
+  badge?: number;
 }) {
   return (
     <NavLink
       to={to}
       onClick={onClick}
-      title={collapsed ? label : undefined}
+      title={collapsed ? (badge > 0 ? `${label} (${badge} new)` : label) : undefined}
       className={({ isActive }) =>
-        `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition ${
+        `relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
           collapsed ? "lg:justify-center" : ""
-        } ${isActive ? "bg-ink-900 text-background" : "text-ink-600 hover:bg-ink-100"}`
+        } ${isActive ? "bg-ink-900 text-white" : "text-ink-600 hover:bg-canvas hover:text-ink-900"}`
       }
     >
-      {icon}
-      <span className={collapsed ? "lg:hidden" : ""}>{label}</span>
+      {({ isActive }) => (
+        <>
+          {icon}
+          <span className={collapsed ? "lg:hidden" : ""}>{label}</span>
+          {badge > 0 ? (
+            <>
+              <span
+                className={`ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[0.68rem] leading-none font-semibold tabular-nums ${
+                  isActive ? "bg-white text-ink-900" : "bg-ink-900 text-white"
+                } ${collapsed ? "lg:hidden" : ""}`}
+              >
+                {badge > 99 ? "99+" : badge}
+              </span>
+              {collapsed ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-3 hidden h-2 w-2 rounded-full bg-ink-900 ring-2 ring-white lg:block"
+                />
+              ) : null}
+            </>
+          ) : null}
+        </>
+      )}
     </NavLink>
   );
+}
+
+// Unread count for the Messages badge — refetched on navigation and
+// whenever the Messages page changes something.
+function useUnreadMessages(): number {
+  const [unread, setUnread] = useState(0);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    let cancelled = false;
+    function refresh() {
+      contactMessagesApi
+        .getContactMessageStats()
+        .then((stats) => {
+          if (!cancelled) setUnread(stats.unread);
+        })
+        .catch(() => {});
+    }
+    refresh();
+    window.addEventListener(CONTACT_MESSAGES_CHANGED_EVENT, refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(CONTACT_MESSAGES_CHANGED_EVENT, refresh);
+    };
+  }, [pathname]);
+
+  return unread;
 }
 
 type SidebarProps = {
@@ -85,43 +143,46 @@ type SidebarProps = {
 export function Sidebar({ isMenuOpen, onClose, isCollapsed }: SidebarProps) {
   const { user, logout } = useAuth();
   const isManager = user?.role === "manager";
+  const unreadMessages = useUnreadMessages();
 
   return (
     <>
       {isMenuOpen ? (
         <div
-          className="fixed inset-0 z-40 bg-ink-900/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-ink-900/30 backdrop-blur-[2px] lg:hidden"
           onClick={onClose}
           aria-hidden="true"
         />
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-ink-200 bg-background p-4 transition-[transform,width] duration-200 lg:static lg:z-auto lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col border-r border-ink-100 bg-white text-ink-600 transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:translate-x-0 ${
           isMenuOpen ? "translate-x-0" : "-translate-x-full"
-        } ${isCollapsed ? "lg:w-20" : "lg:w-60"}`}
+        } ${isCollapsed ? "lg:w-20" : "lg:w-64"}`}
       >
         <div
-          className={`flex items-center gap-2 border-b border-ink-200 px-2 pb-4 ${
-            isCollapsed ? "lg:justify-center" : "justify-between"
+          className={`flex h-20 shrink-0 items-center gap-3 border-b border-ink-100 px-5 ${
+            isCollapsed ? "lg:justify-center lg:px-0" : "justify-between"
           }`}
         >
-          <div className={`flex min-w-0 items-center gap-2 ${isCollapsed ? "lg:gap-0" : ""}`}>
-            {/* Logo placeholder — a different logo goes here later. */}
-            <div className={`min-w-0 ${isCollapsed ? "lg:hidden" : ""}`}>
-              <p className="truncate text-sm leading-tight font-semibold text-ink-900">
-                Sri Lakshmi Varahi Enterprises
+          <div className="min-w-0">
+            {isCollapsed ? (
+              <span className="hidden h-9 w-9 items-center justify-center rounded-xl bg-ink-900 text-[0.65rem] font-bold tracking-wide text-white lg:flex">
+                SLV
+              </span>
+            ) : null}
+            <div className={isCollapsed ? "lg:hidden" : ""}>
+              <p className="text-sm leading-tight font-semibold tracking-wide text-ink-900 uppercase">
+                {BUSINESS_NAME}
               </p>
-              <p className="mt-0.5 text-xs text-ink-500">Management Portal</p>
+              <p className="mt-1 text-xs text-ink-500">Management portal</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className={`flex h-8 w-8 shrink-0 items-center justify-center text-ink-500 lg:hidden ${
-              isCollapsed ? "lg:hidden" : ""
-            }`}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-400 hover:bg-canvas hover:text-ink-900 lg:hidden"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5">
               <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
@@ -129,7 +190,7 @@ export function Sidebar({ isMenuOpen, onClose, isCollapsed }: SidebarProps) {
           </button>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pt-4">
+        <nav className="sidebar-scroll flex flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto px-3 py-5">
           {isManager ? (
             <NavGroup label="Overview" collapsed={isCollapsed}>
               <NavItem
@@ -141,6 +202,17 @@ export function Sidebar({ isMenuOpen, onClose, isCollapsed }: SidebarProps) {
               />
             </NavGroup>
           ) : null}
+
+          <NavGroup label="Inbox" collapsed={isCollapsed}>
+            <NavItem
+              to={managementRoutes.messages}
+              icon={<MessagesIcon />}
+              label="Messages"
+              collapsed={isCollapsed}
+              onClick={onClose}
+              badge={unreadMessages}
+            />
+          </NavGroup>
 
           <NavGroup label="Billing" collapsed={isCollapsed}>
             <NavItem
@@ -168,16 +240,16 @@ export function Sidebar({ isMenuOpen, onClose, isCollapsed }: SidebarProps) {
             ) : null}
           </NavGroup>
 
-          {isManager ? (
-            <>
-              <NavGroup label="Clients" collapsed={isCollapsed}>
-                <NavItem
-                  to={managementRoutes.appointments}
-                  icon={<AppointmentsIcon />}
-                  label="Appointments"
-                  collapsed={isCollapsed}
-                  onClick={onClose}
-                />
+          <NavGroup label="Clients" collapsed={isCollapsed}>
+            <NavItem
+              to={managementRoutes.appointments}
+              icon={<AppointmentsIcon />}
+              label="Appointments"
+              collapsed={isCollapsed}
+              onClick={onClose}
+            />
+            {isManager ? (
+              <>
                 <NavItem
                   to={managementRoutes.customers}
                   icon={<CustomersIcon />}
@@ -192,7 +264,12 @@ export function Sidebar({ isMenuOpen, onClose, isCollapsed }: SidebarProps) {
                   collapsed={isCollapsed}
                   onClick={onClose}
                 />
-              </NavGroup>
+              </>
+            ) : null}
+          </NavGroup>
+
+          {isManager ? (
+            <>
 
               <NavGroup label="Staff & Admin" collapsed={isCollapsed}>
                 <NavItem
@@ -255,22 +332,27 @@ export function Sidebar({ isMenuOpen, onClose, isCollapsed }: SidebarProps) {
           </NavGroup>
         </nav>
 
-        <div className="border-t border-ink-200 pt-4">
-          <div className={isCollapsed ? "lg:hidden" : ""}>
-            <p className="truncate px-2 text-sm font-medium text-ink-900">{user?.name}</p>
-            <p className="px-2 text-xs text-ink-500 capitalize">{user?.role}</p>
+        <div className="shrink-0 border-t border-ink-100 p-3">
+          <div className={`flex items-center gap-3 rounded-lg px-2 py-2 ${isCollapsed ? "lg:justify-center" : ""}`}>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas text-xs font-semibold text-ink-900">
+              {initialsOf(user?.name)}
+            </span>
+            <div className={`min-w-0 flex-1 ${isCollapsed ? "lg:hidden" : ""}`}>
+              <p className="truncate text-sm font-medium text-ink-900">{user?.name}</p>
+              <p className="text-xs text-ink-500 capitalize">{user?.role}</p>
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              title="Log out"
+              aria-label="Log out"
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-400 transition hover:bg-canvas hover:text-ink-900 ${
+                isCollapsed ? "lg:hidden" : ""
+              }`}
+            >
+              <LogoutIcon />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={logout}
-            title={isCollapsed ? "Log out" : undefined}
-            className={`mt-2 flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium text-ink-600 hover:bg-ink-100 ${
-              isCollapsed ? "lg:justify-center" : ""
-            }`}
-          >
-            <LogoutIcon />
-            <span className={isCollapsed ? "lg:hidden" : ""}>Log out</span>
-          </button>
         </div>
       </aside>
     </>

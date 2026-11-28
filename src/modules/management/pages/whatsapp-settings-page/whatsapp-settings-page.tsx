@@ -82,7 +82,7 @@ export function WhatsappSettingsPage() {
       <h1 className="text-2xl font-semibold text-foreground">WhatsApp Settings</h1>
       <p className="mt-1 text-sm text-muted">
         Connect a WhatsApp number to send password-reset codes over WhatsApp. This links your
-        WhatsApp account the same way WhatsApp Web does — scan the QR code from your phone.
+        WhatsApp account the same way WhatsApp Web does - scan the QR code from your phone.
       </p>
 
       <div className="mt-6 border border-border bg-surface p-5">
@@ -111,7 +111,7 @@ export function WhatsappSettingsPage() {
             <p className="mt-2 text-xs text-muted">Waiting for scan…</p>
           </>
         ) : status === "connecting" ? (
-          <p className="text-sm text-muted">Starting up — a QR code will appear shortly…</p>
+          <p className="text-sm text-muted">Starting up - a QR code will appear shortly…</p>
         ) : (
           <>
             <p className="text-sm font-medium text-foreground">Not connected</p>

@@ -1,3 +1,4 @@
+import { RevealableContact } from "../../../../shared/components/revealable-contact/revealable-contact";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import * as billsApi from "../../../../apis/bills-api";
@@ -49,11 +50,14 @@ export function BillDetailPage() {
           <h1 className="text-2xl font-semibold text-foreground">{bill.bill_number}</h1>
           <p className="mt-1 text-sm text-muted">{formatDateTime(bill.created_at)}</p>
           {bill.customer_name || bill.customer_phone || bill.customer_email ? (
-            <p className="mt-1 text-sm text-muted">
-              {bill.customer_name ?? "Walk-in"}
-              {bill.customer_phone ? ` · ${bill.customer_phone}` : ""}
-              {bill.customer_email ? ` · ${bill.customer_email}` : ""}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+              <span>{bill.customer_name ?? "Walk-in"}</span>
+              <RevealableContact
+                phone={bill.customer_phone}
+                email={bill.customer_email}
+                onReveal={() => billsApi.revealBillContact(bill.id)}
+              />
+            </div>
           ) : null}
           {bill.created_by_name ? (
             <p className="mt-1 text-sm text-muted">Billed by {bill.created_by_name}</p>

@@ -1,3 +1,5 @@
+import { RevealableContact } from "../../../../shared/components/revealable-contact/revealable-contact";
+import { ConsentSettingsPanel } from "./consent-settings-panel";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as billsApi from "../../../../apis/bills-api";
@@ -8,6 +10,8 @@ import { useAuth } from "../../auth/auth-context";
 import { useToast } from "../../../../shared/components/toast/toast-context";
 import { ButtonLink, Button } from "../../../../shared/components/button/button";
 import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { StatusBadge } from "../../../../shared/components/status-badge/status-badge";
+import { paymentStatusTone } from "../../../../shared/lib/status-tone";
 import { formatDateTime } from "../../../../shared/lib/format-date";
 import { PlusIcon } from "../../../../shared/components/icons/icons";
 import { Pagination } from "../../../../shared/components/pagination/pagination";
@@ -15,13 +19,7 @@ import { useDebouncedValue } from "../../../../shared/lib/use-debounced-value";
 
 const PAGE_SIZE = 20;
 
-type Tab = "bills" | "tax-settings";
-
-const paymentStatusColor: Record<billsApi.PaymentStatus, string> = {
-  paid: "text-green-700",
-  pending: "text-red-600",
-  partial: "text-primary-700",
-};
+type Tab = "bills" | "tax-settings" | "consent";
 
 const inputClasses =
   "w-full border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
@@ -95,7 +93,7 @@ function TaxSettingsPanel() {
       <h2 className="font-semibold text-foreground">Tax Settings</h2>
       <p className="mt-1 text-sm text-muted">
         These tax components are applied automatically to every new bill, computed as a
-        percentage of the bill — not a flat amount.
+        percentage of the bill - not a flat amount.
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -107,7 +105,7 @@ function TaxSettingsPanel() {
               key={component.name}
               className="inline-flex items-center gap-1.5 border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground"
             >
-              {component.name} — {component.percent}%
+              {component.name} - {component.percent}%
               <button
                 type="button"
                 onClick={() => removeComponent(component.name)}
@@ -166,7 +164,7 @@ function TaxSettingsPanel() {
             <span>
               <span className="font-medium">Subtotal minus discount</span>
               <span className="block text-xs text-muted">
-                Standard GST practice — tax is computed on what the customer actually pays after
+                Standard GST practice - tax is computed on what the customer actually pays after
                 any discount (e.g. ₹1000 bill with ₹100 discount → tax computed on ₹900).
               </span>
             </span>
@@ -221,9 +219,11 @@ export function BillsPage() {
     setDateTo("");
   }
 
+  // Revenue totals are manager-only (the API refuses them for staff).
   useEffect(() => {
-    billsApi.getBillStats().then(setStats);
-  }, []);
+    if (!isManager) return;
+    billsApi.getBillStats().then(setStats).catch(() => {});
+  }, [isManager]);
 
   useEffect(() => {
     setPage(1);
@@ -283,10 +283,22 @@ export function BillsPage() {
           >
             Tax Settings
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("consent")}
+            className={`px-4 py-2 text-sm font-medium transition ${
+              tab === "consent"
+                ? "border-b-2 border-foreground text-foreground"
+                : "border-b-2 border-transparent text-muted hover:text-foreground"
+            }`}
+          >
+            Customer Consent
+          </button>
         </div>
       ) : null}
 
       {tab === "tax-settings" ? <TaxSettingsPanel /> : null}
+      {tab === "consent" ? <ConsentSettingsPanel /> : null}
 
       {tab === "bills" && stats ? (
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
@@ -380,13 +392,18 @@ export function BillsPage() {
                     ₹{Number(bill.total).toFixed(2)}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-muted">
-                  {bill.customer_name ?? "Walk-in"}
-                  {bill.customer_phone ? ` · ${bill.customer_phone}` : ""}
-                </p>
+                <p className="mt-1 text-sm text-muted">{bill.customer_name ?? "Walk-in"}</p>
+                {bill.customer_phone ? (
+                  <RevealableContact
+                    className="mt-1 text-xs text-muted"
+                    phone={bill.customer_phone}
+                    onReveal={() => billsApi.revealBillContact(bill.id)}
+                  />
+                ) : null}
                 <div className="mt-2 flex items-center justify-between text-xs">
-                  <span className={`capitalize ${paymentStatusColor[bill.payment_status]}`}>
-                    {bill.payment_method} · {bill.payment_status}
+                  <span className="flex items-center gap-2">
+                    <span className="text-muted capitalize">{bill.payment_method}</span>
+                    <StatusBadge tone={paymentStatusTone(bill.payment_status)}>{bill.payment_status}</StatusBadge>
                   </span>
                   <span className="text-muted">{formatDateTime(bill.created_at)}</span>
                 </div>
@@ -424,17 +441,23 @@ export function BillsPage() {
                     <td className="px-4 py-3 text-muted">
                       {bill.customer_name ?? "Walk-in"}
                       {bill.customer_phone ? (
-                        <div className="text-xs text-muted">{bill.customer_phone}</div>
+                        <div className="mt-0.5">
+                          <RevealableContact
+                            className="text-xs text-muted"
+                            phone={bill.customer_phone}
+                            onReveal={() => billsApi.revealBillContact(bill.id)}
+                          />
+                        </div>
                       ) : null}
                     </td>
                     <td className="px-4 py-3 text-muted capitalize">{bill.payment_method}</td>
-                    <td className={`px-4 py-3 capitalize ${paymentStatusColor[bill.payment_status]}`}>
-                      {bill.payment_status}
+                    <td className="px-4 py-3">
+                      <StatusBadge tone={paymentStatusTone(bill.payment_status)}>{bill.payment_status}</StatusBadge>
                     </td>
                     <td className="px-4 py-3 text-right font-medium text-foreground">
                       ₹{Number(bill.total).toFixed(2)}
                     </td>
-                    <td className="px-4 py-3 text-muted">{bill.created_by_name ?? "—"}</td>
+                    <td className="px-4 py-3 text-muted">{bill.created_by_name ?? "-"}</td>
                     <td className="px-4 py-3 text-muted">{formatDateTime(bill.created_at)}</td>
                   </tr>
                 ))}

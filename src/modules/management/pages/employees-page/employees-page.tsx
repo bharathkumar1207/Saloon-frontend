@@ -1,11 +1,21 @@
+import { useToast } from "../../../../shared/components/toast/toast-context";
+import { EmployeeDetailsModal } from "./employee-details-modal";
+import { EMPLOYEE_CONSENT_STATUS } from "./employee-consent-status";
+import { RevealableContact } from "../../../../shared/components/revealable-contact/revealable-contact";
+import { APP_TIME_ZONE } from "../../../../shared/lib/time-zone";
 import { useEffect, useState, type FormEvent } from "react";
 import * as employeesApi from "../../../../apis/employees-api";
 import { ApiError } from "../../../../apis/api-client";
 import { EmployeePerformance } from "./employee-performance";
-import { PlusIcon, EmployeesIcon } from "../../../../shared/components/icons/icons";
+
+function consentInfo(employee: { consent_status: keyof typeof EMPLOYEE_CONSENT_STATUS }) {
+  return EMPLOYEE_CONSENT_STATUS[employee.consent_status] ?? EMPLOYEE_CONSENT_STATUS.not_asked;
+}
+import { PlusIcon, EmployeesIcon, EyeIcon } from "../../../../shared/components/icons/icons";
 import { isValidPhone, PHONE_ERROR_MESSAGE } from "../../../../shared/lib/phone";
 import { useDebouncedValue } from "../../../../shared/lib/use-debounced-value";
 import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { StatusBadge } from "../../../../shared/components/status-badge/status-badge";
 import { Pagination } from "../../../../shared/components/pagination/pagination";
 
 type Tab = "roster" | "performance";
@@ -42,6 +52,10 @@ export function EmployeesPage() {
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sendConsent, setSendConsent] = useState(true);
+  const [sendingConsentId, setSendingConsentId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<employeesApi.Employee | null>(null);
+  const toast = useToast();
 
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
@@ -104,7 +118,8 @@ export function EmployeesPage() {
 
     setIsSubmitting(true);
     try {
-      await employeesApi.createEmployee({
+      const created = await employeesApi.createEmployee({
+        sendConsent,
         name: form.name.trim(),
         mobile: form.mobile.trim(),
         designation: form.designation.trim() || null,
@@ -120,7 +135,15 @@ export function EmployeesPage() {
         bankAccountNumber: form.bankAccountNumber.trim() || null,
         bankIfsc: form.bankIfsc.trim() || null,
       });
+      if (created.consentRequest?.sent) {
+        toast.success(`${created.name} added. Consent request sent on WhatsApp.`);
+      } else if (created.consentRequest) {
+        toast.error(`${created.name} added, but the consent request was not sent: ${created.consentRequest.error}`);
+      } else {
+        toast.success(`${created.name} added.`);
+      }
       setForm(emptyForm);
+      setSendConsent(true);
       setShowAddForm(false);
       await refreshList();
       refreshStats();
@@ -128,6 +151,19 @@ export function EmployeesPage() {
       setError(err instanceof ApiError ? err.message : "Failed to add employee.");
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function sendConsentRequest(employee: employeesApi.Employee) {
+    setSendingConsentId(employee.id);
+    try {
+      await employeesApi.sendEmployeeConsent(employee.id);
+      toast.success(`Consent request sent to ${employee.name} on WhatsApp.`);
+      await refreshList();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not send the consent request.");
+    } finally {
+      setSendingConsentId(null);
     }
   }
 
@@ -142,7 +178,7 @@ export function EmployeesPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-foreground">Employees</h1>
-          <p className="mt-1 text-sm text-muted">Staff roster — salary, contact, and HR details.</p>
+          <p className="mt-1 text-sm text-muted">Staff roster - salary, contact, and HR details.</p>
         </div>
         {tab === "roster" ? (
           <button
@@ -358,6 +394,21 @@ export function EmployeesPage() {
             </label>
           </div>
 
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-canvas px-4 py-3">
+            <input
+              type="checkbox"
+              checked={sendConsent}
+              onChange={(event) => setSendConsent(event.target.checked)}
+              className="mt-0.5 h-4 w-4"
+            />
+            <span>
+              <span className="block text-sm font-medium text-ink-900">Send data consent request on WhatsApp</span>
+              <span className="block text-xs text-ink-500">
+                The employee gets a link to accept how the salon keeps their contact, Aadhaar and bank details.
+              </span>
+            </span>
+          </label>
+
           {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
 
           <button
@@ -382,18 +433,20 @@ export function EmployeesPage() {
               <th className="px-4 py-3 font-medium">Joined</th>
               <th className="px-4 py-3 text-right font-medium">Salary</th>
               <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Consent</th>
+              <th className="px-4 py-3 font-medium"></th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
               <tr>
-                <td className="px-4 py-4 text-muted" colSpan={6}>
+                <td className="px-4 py-4 text-muted" colSpan={8}>
                   Loading…
                 </td>
               </tr>
             ) : employees.length === 0 ? (
               <tr>
-                <td className="px-4 py-4 text-muted" colSpan={6}>
+                <td className="px-4 py-4 text-muted" colSpan={8}>
                   No employees yet.
                 </td>
               </tr>
@@ -401,23 +454,64 @@ export function EmployeesPage() {
               employees.map((employee) => (
                 <tr key={employee.id} className="border-b border-border last:border-0">
                   <td className="px-4 py-3 text-foreground">{employee.name}</td>
-                  <td className="px-4 py-3 text-muted">{employee.designation ?? "—"}</td>
-                  <td className="px-4 py-3 text-muted">{employee.mobile}</td>
+                  <td className="px-4 py-3 text-muted">{employee.designation ?? "-"}</td>
+                  <td className="px-4 py-3 text-muted">
+                    <RevealableContact
+                      phone={employee.mobile}
+                      email={employee.email}
+                      separator=" · "
+                      onReveal={async () => {
+                        const details = await employeesApi.revealEmployeeDetails(employee.id);
+                        return { phone: details.mobile, email: details.email };
+                      }}
+                    />
+                  </td>
                   <td className="px-4 py-3 text-muted">
                     {employee.joined_date
-                      ? new Date(employee.joined_date).toLocaleDateString()
-                      : "—"}
+                      ? new Date(employee.joined_date).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
+                      : "-"}
                   </td>
                   <td className="px-4 py-3 text-right text-foreground">
-                    {employee.salary ? `₹${Number(employee.salary).toFixed(2)}` : "—"}
+                    {employee.salary ? `₹${Number(employee.salary).toFixed(2)}` : "-"}
                   </td>
                   <td className="px-4 py-3">
                     <button
                       type="button"
                       onClick={() => toggleActive(employee)}
-                      className={employee.is_active ? "text-green-700" : "text-muted"}
+                      title={employee.is_active ? "Click to deactivate" : "Click to activate"}
+                      className="rounded-full transition hover:opacity-70"
                     >
-                      {employee.is_active ? "Active" : "Deactivated"}
+                      <StatusBadge tone={employee.is_active ? "good" : "neutral"}>
+                        {employee.is_active ? "Active" : "Deactivated"}
+                      </StatusBadge>
+                    </button>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge tone={consentInfo(employee).tone}>{consentInfo(employee).label}</StatusBadge>
+                      {employee.consent_status !== "given" ? (
+                        <button
+                          type="button"
+                          onClick={() => sendConsentRequest(employee)}
+                          disabled={sendingConsentId === employee.id}
+                          className="text-xs font-medium text-ink-700 underline hover:text-ink-900 disabled:opacity-60"
+                        >
+                          {sendingConsentId === employee.id
+                            ? "Sending…"
+                            : employee.consent_status === "not_asked"
+                              ? "Send consent"
+                              : "Resend"}
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setViewing(employee)}
+                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-ink-700 ring-1 ring-ink-200 transition hover:text-ink-900 hover:ring-ink-900"
+                    >
+                      <EyeIcon className="h-3.5 w-3.5" /> View
                     </button>
                   </td>
                 </tr>
@@ -427,6 +521,7 @@ export function EmployeesPage() {
         </table>
       </div>
       <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+      <EmployeeDetailsModal employee={viewing} onClose={() => setViewing(null)} />
       </>
       ) : null}
     </div>

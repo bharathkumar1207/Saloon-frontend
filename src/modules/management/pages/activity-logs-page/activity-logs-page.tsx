@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import * as activityLogsApi from "../../../../apis/activity-logs-api";
 import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { StatusBadge } from "../../../../shared/components/status-badge/status-badge";
+import { logLevelTone, logOutcomeTone } from "../../../../shared/lib/status-tone";
 import { Pagination } from "../../../../shared/components/pagination/pagination";
 import { LogsIcon } from "../../../../shared/components/icons/icons";
 import { formatDateTime } from "../../../../shared/lib/format-date";
@@ -10,17 +12,6 @@ const PAGE_SIZE = 25;
 
 const inputClasses =
   "mt-1 w-full border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
-
-const levelClasses: Record<activityLogsApi.ActivityLogLevel, string> = {
-  info: "text-muted",
-  warning: "text-amber-700",
-  error: "text-red-600",
-};
-
-const statusClasses: Record<activityLogsApi.ActivityLogStatus, string> = {
-  success: "text-green-700",
-  failed: "text-red-600",
-};
 
 export function ActivityLogsPage() {
   const [logs, setLogs] = useState<activityLogsApi.ActivityLog[]>([]);
@@ -87,7 +78,7 @@ export function ActivityLogsPage() {
     <div>
       <h1 className="text-2xl font-semibold text-foreground">Activity Logs</h1>
       <p className="mt-1 text-sm text-muted">
-        Who did what, when — every notable action across the portal.
+        Who did what, when - every notable action across the portal.
       </p>
 
       {stats ? (
@@ -198,10 +189,14 @@ export function ActivityLogsPage() {
               logs.map((log) => (
                 <tr key={log.id} className="border-b border-border last:border-0">
                   <td className="px-4 py-3 whitespace-nowrap text-muted">{formatDateTime(log.created_at)}</td>
-                  <td className="px-4 py-3 text-foreground">{log.user_name ?? "—"}</td>
+                  <td className="px-4 py-3 text-foreground">{log.user_name ?? "-"}</td>
                   <td className="px-4 py-3 text-foreground">{log.description}</td>
-                  <td className={`px-4 py-3 capitalize ${levelClasses[log.level]}`}>{log.level}</td>
-                  <td className={`px-4 py-3 capitalize ${statusClasses[log.status]}`}>{log.status}</td>
+                  <td className="px-4 py-3">
+                    <StatusBadge tone={logLevelTone(log.level)}>{log.level}</StatusBadge>
+                  </td>
+                  <td className="px-4 py-3">
+                    <StatusBadge tone={logOutcomeTone(log.status)}>{log.status}</StatusBadge>
+                  </td>
                 </tr>
               ))
             )}

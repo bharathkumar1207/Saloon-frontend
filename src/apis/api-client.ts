@@ -13,6 +13,11 @@ export class ApiError extends Error {
   }
 }
 
+// Fired when the server says the session is gone (expired / signed out
+// elsewhere) - the auth context listens and returns the user to the login page.
+export const SESSION_EXPIRED_EVENT = "v4u:session-expired";
+const SESSION_ERRORS = new Set(["Not authenticated", "Invalid or expired session"]);
+
 export async function apiClient<TResponse>(
   path: string,
   { method = "GET", body }: RequestOptions = {},
@@ -37,6 +42,9 @@ export async function apiClient<TResponse>(
       data && typeof data === "object" && "error" in data
         ? String((data as { error: unknown }).error)
         : `Request to ${path} failed with status ${response.status}`;
+    if (response.status === 401 && SESSION_ERRORS.has(message) && path !== "/api/auth/me") {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
     throw new ApiError(response.status, message);
   }
 

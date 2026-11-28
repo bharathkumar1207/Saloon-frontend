@@ -6,6 +6,7 @@ import { TrashIcon, ReviewsIcon } from "../../../../shared/components/icons/icon
 import { formatDateTime } from "../../../../shared/lib/format-date";
 import { useDebouncedValue } from "../../../../shared/lib/use-debounced-value";
 import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { StatusBadge } from "../../../../shared/components/status-badge/status-badge";
 import { Pagination } from "../../../../shared/components/pagination/pagination";
 
 const PAGE_SIZE = 20;
@@ -96,7 +97,7 @@ export function ReviewsPage() {
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Customer name, phone, or comment"
+            placeholder="Name or comment"
             className={inputClasses}
           />
         </label>
@@ -161,33 +162,27 @@ export function ReviewsPage() {
                   <td className="px-4 py-3">
                     <StarRating value={review.rating} size="sm" />
                   </td>
-                  <td className="px-4 py-3 text-muted">{review.comment ?? "—"}</td>
+                  <td className="px-4 py-3 text-muted">{review.comment ?? "-"}</td>
                   <td className="px-4 py-3 text-muted">{formatDateTime(review.created_at)}</td>
                   <td className="px-4 py-3">
-                    <span
-                      className={
-                        review.is_published
-                          ? "text-xs font-medium text-green-700"
-                          : "text-xs font-medium text-muted"
-                      }
-                    >
+                    <StatusBadge tone={review.is_published ? "good" : "warning"}>
                       {review.is_published ? "Published" : "Pending"}
-                    </span>
+                    </StatusBadge>
                   </td>
                   {isManager ? (
                     <td className="px-4 py-3">
-                      <div className="flex gap-2">
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => togglePublished(review)}
-                          className="border border-border px-2 py-1 text-xs font-medium text-foreground hover:bg-background"
+                          className="inline-flex w-24 items-center justify-center rounded-lg border border-ink-200 bg-white py-1.5 text-xs font-medium text-ink-900 transition hover:border-ink-900"
                         >
                           {review.is_published ? "Unpublish" : "Publish"}
                         </button>
                         <button
                           type="button"
                           onClick={() => remove(review.id)}
-                          className="flex items-center gap-1 border border-border px-2 py-1 text-xs font-medium text-red-600 hover:bg-background"
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-status-critical-fg transition hover:bg-status-critical-bg"
                         >
                           <TrashIcon className="h-3.5 w-3.5" /> Delete
                         </button>

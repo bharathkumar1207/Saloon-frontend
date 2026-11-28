@@ -1,6 +1,13 @@
 import { adminApiClient, apiClient } from "./api-client";
 
 export type UserRole = "manager" | "employee";
+export type TwoFactorMethod = "email" | "whatsapp" | "both";
+
+export const TWO_FACTOR_METHOD_LABELS: Record<TwoFactorMethod, string> = {
+  email: "Email",
+  whatsapp: "WhatsApp",
+  both: "Email + WhatsApp",
+};
 
 export type SafeUser = {
   id: string;
@@ -11,22 +18,63 @@ export type SafeUser = {
   role: UserRole;
   is_active: boolean;
   initial_login: boolean;
+  two_factor_enabled: boolean;
+  two_factor_method: TwoFactorMethod;
   created_at: string;
   updated_at: string;
 };
 
 export type LoginResult = { user: SafeUser };
 
+export type LoginCodeDelivery = {
+  channels: ("email" | "whatsapp")[];
+  destinations: string[];
+};
+
+// Accounts with two-step sign-in get this instead of a session: a code was
+// sent, and challengeToken goes back with it to /login/verify.
+export type TwoFactorChallenge = LoginCodeDelivery & {
+  twoFactorRequired: true;
+  challengeToken: string;
+};
+
 // identifier can be an email, mobile number, or username.
-export function login(identifier: string, password: string): Promise<LoginResult> {
-  return apiClient<LoginResult>("/api/auth/login", {
+export function login(identifier: string, password: string): Promise<LoginResult | TwoFactorChallenge> {
+  return apiClient<LoginResult | TwoFactorChallenge>("/api/auth/login", {
     method: "POST",
     body: { identifier, password },
   });
 }
 
+export function verifyLoginCode(challengeToken: string, code: string): Promise<LoginResult> {
+  return apiClient<LoginResult>("/api/auth/login/verify", {
+    method: "POST",
+    body: { challengeToken, code },
+  });
+}
+
+export function resendLoginCode(challengeToken: string): Promise<LoginCodeDelivery> {
+  return apiClient<LoginCodeDelivery>("/api/auth/login/resend", {
+    method: "POST",
+    body: { challengeToken },
+  });
+}
+
+export function updateTwoFactor(input: {
+  enabled: boolean;
+  method: TwoFactorMethod;
+  currentPassword: string;
+}): Promise<SafeUser> {
+  return adminApiClient<SafeUser>("/api/auth/two-factor", { method: "POST", body: input });
+}
+
 export function logout(): Promise<void> {
   return apiClient<void>("/api/auth/logout", { method: "POST" });
+}
+
+// Renews the session cookie - called while someone is actively using the portal.
+export function keepAlive(): Promise<void> {
+  return adminApiClient<void>("/api/auth/keep-alive", { method: "POST" });
 }
 
 export function fetchMe(): Promise<SafeUser> {
@@ -85,6 +133,8 @@ export type UpdateUserInput = Partial<{
   phone: string;
   role: UserRole;
   isActive: boolean;
+  twoFactorEnabled: boolean;
+  twoFactorMethod: TwoFactorMethod;
 }>;
 
 export function updateUser(id: string, input: UpdateUserInput): Promise<SafeUser> {
@@ -144,4 +194,9 @@ export function confirmPasswordReset(
     method: "POST",
     body: { identifier, otp, newPassword },
   });
+}
+
+// Manager-only: real phone/email behind the masked values (logged).
+export function revealUserContact(id: string): Promise<{ phone: string; email: string | null }> {
+  return adminApiClient<{ phone: string; email: string | null }>("/api/users/reveal", { method: "POST", body: { id } });
 }

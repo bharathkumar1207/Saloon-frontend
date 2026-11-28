@@ -11,17 +11,26 @@ export type Review = {
   updated_at: string;
 };
 
-export type CreateReviewInput = {
-  name: string;
-  phone: string;
-  rating: number;
-  comment?: string;
+// Either a personal link token (from the WhatsApp bill) or name + phone
+// (from the QR on a printed bill).
+export type CreateReviewInput =
+  | { token: string; rating: number; comment?: string; name?: string }
+  | { name: string; phone: string; rating: number; comment?: string };
+
+export type ReviewIdentity = {
+  displayName: string | null;
+  needsName: boolean;
+  existing: { rating: number; comment: string | null } | null;
 };
+
+export function getReviewIdentity(token: string): Promise<ReviewIdentity> {
+  return apiClient<ReviewIdentity>("/api/reviews/identity", { method: "POST", body: { token } });
+}
 
 // Public — reached only via the unlisted /review page (QR on receipts),
 // never linked from the public site. Rate-limited server-side.
-export function createReview(input: CreateReviewInput): Promise<Review> {
-  return apiClient<Review>("/api/reviews/create", { method: "POST", body: input });
+export function createReview(input: CreateReviewInput): Promise<{ updated: boolean }> {
+  return apiClient<{ updated: boolean }>("/api/reviews/create", { method: "POST", body: input });
 }
 
 // Public — feeds the testimonials section; only manager-approved reviews.

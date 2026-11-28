@@ -1,14 +1,33 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { parseIstInput, toIstInputValue } from "../../../../shared/lib/time-zone";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import manPortrait from "../../../../assets/stock/hero-man-styled.jpg";
+import womanPortrait from "../../../../assets/stock/hero-woman-styled.jpg";
+import modernSalon from "../../../../assets/stock/gallery-modern-salon.jpg";
 import * as servicesApi from "../../../../apis/services-api";
 import { groupServicesByCategory, type ServiceCategoryGroup } from "../../../../shared/lib/group-services";
-import { CONTACT_EMAIL, IS_SALON_OPEN } from "../../../../setup/site-config";
+import {
+  CONTACT_EMAIL,
+  CONTACT_PHONE_DISPLAY,
+  CONTACT_PHONE_TEL,
+  CONTACT_WHATSAPP_URL,
+  IS_SALON_OPEN,
+} from "../../../../setup/site-config";
 import { createBooking, type BookingLocationType } from "../../../../apis/booking-api";
 import { ApiError } from "../../../../apis/api-client";
 import { LocationPinPicker, type LatLng } from "../../../../shared/components/location-pin-picker/location-pin-picker";
 import { isValidPhone, PHONE_ERROR_MESSAGE } from "../../../../shared/lib/phone";
+import { Button } from "../../../../shared/components/button/button";
+import { CheckIcon, HomeVisitIcon, MapPinIcon } from "../../../../shared/components/icons/marketing-icons";
+import { HeaderPhotos, PageHeader, Section } from "../../components/section/section";
 
 const inputClasses =
-  "mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
+  "mt-2 w-full rounded-xl border border-ink-200 bg-white px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-ink-300 focus:border-ink-900 focus:ring-4 focus:ring-ink-900/5";
+
+const labelClasses = "text-sm font-medium text-foreground";
+
+function FormCard({ children }: { children: ReactNode }) {
+  return <div className="rounded-3xl bg-white p-6 sm:p-10">{children}</div>;
+}
 
 function WaitlistForm({ groups }: { groups: ServiceCategoryGroup[] }) {
   const [name, setName] = useState("");
@@ -17,7 +36,7 @@ function WaitlistForm({ groups }: { groups: ServiceCategoryGroup[] }) {
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const subject = encodeURIComponent("Waitlist signup — notify me at launch");
+    const subject = encodeURIComponent("Waitlist signup - notify me at launch");
     const body = encodeURIComponent(
       `Name: ${name}\nPhone: ${phone}\nInterested in: ${service || "Not specified"}`,
     );
@@ -25,17 +44,14 @@ function WaitlistForm({ groups }: { groups: ServiceCategoryGroup[] }) {
   }
 
   return (
-    <section className="mx-auto max-w-xl px-4 py-16 text-center">
-      <span className="eyebrow text-gold-600">Opening Soon</span>
-      <h1 className="font-display mt-4 text-3xl font-semibold sm:text-4xl">We're Not Open Yet</h1>
-      <p className="mt-2 text-muted">
-        Vismaya is getting ready to open in Visakhapatnam. Leave your details and we'll notify
-        you the moment we're accepting appointments.
+    <FormCard>
+      <h2 className="font-display text-2xl font-semibold text-foreground">Join the waitlist</h2>
+      <p className="mt-2 text-sm text-muted">
+        Leave your details and we'll notify you the moment we're accepting appointments.
       </p>
-
-      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4 text-left">
+      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
         <div>
-          <label htmlFor="waitlist-name" className="text-sm font-medium text-foreground">
+          <label htmlFor="waitlist-name" className={labelClasses}>
             Name
           </label>
           <input
@@ -47,7 +63,7 @@ function WaitlistForm({ groups }: { groups: ServiceCategoryGroup[] }) {
           />
         </div>
         <div>
-          <label htmlFor="waitlist-phone" className="text-sm font-medium text-foreground">
+          <label htmlFor="waitlist-phone" className={labelClasses}>
             Phone
           </label>
           <input
@@ -60,7 +76,7 @@ function WaitlistForm({ groups }: { groups: ServiceCategoryGroup[] }) {
           />
         </div>
         <div>
-          <label htmlFor="waitlist-service" className="text-sm font-medium text-foreground">
+          <label htmlFor="waitlist-service" className={labelClasses}>
             Interested In (optional)
           </label>
           <select
@@ -77,39 +93,41 @@ function WaitlistForm({ groups }: { groups: ServiceCategoryGroup[] }) {
             ))}
           </select>
         </div>
-        <button type="submit" className="btn-premium bg-primary text-surface hover:bg-primary-600">
+        <Button type="submit" variant="primary" className="self-start">
           Notify Me at Launch
-        </button>
+        </Button>
       </form>
-    </section>
+    </FormCard>
   );
 }
 
-const locationOptions: { value: BookingLocationType; label: string; description: string }[] = [
+const locationOptions: {
+  value: BookingLocationType;
+  label: string;
+  description: string;
+  icon: typeof MapPinIcon;
+}[] = [
   {
     value: "in_studio",
     label: "Community Visit",
-    description: "Visit our studio — for residents of the community only.",
+    description: "Visit our studio - for residents of the community only.",
+    icon: MapPinIcon,
   },
   {
     value: "home_service",
     label: "Vismaya At Home",
     description: "Our team comes to your doorstep at the time you choose.",
+    icon: HomeVisitIcon,
   },
 ];
 
-function localNow(): Date {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  return new Date(now.getTime() - offset * 60 * 1000);
-}
-
+// Dates and times in the form are Indian time, wherever the visitor is.
 function todayDateString(): string {
-  return localNow().toISOString().slice(0, 10);
+  return toIstInputValue(new Date()).slice(0, 10);
 }
 
 function nowTimeString(): string {
-  return localNow().toISOString().slice(11, 16);
+  return toIstInputValue(new Date()).slice(11, 16);
 }
 
 function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
@@ -142,7 +160,7 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
       setError("Please pick a preferred date and time.");
       return;
     }
-    const appointmentDate = new Date(`${appointmentDateStr}T${appointmentTimeStr}`);
+    const appointmentDate = parseIstInput(`${appointmentDateStr}T${appointmentTimeStr}`);
     if (appointmentDate < new Date()) {
       setError("Please pick a date and time that hasn't already passed.");
       return;
@@ -171,73 +189,88 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
 
   if (submitted) {
     return (
-      <section className="mx-auto max-w-xl px-4 py-16 text-center">
-        <span className="eyebrow text-gold-600">Request Sent</span>
-        <h1 className="font-display mt-4 text-3xl font-semibold sm:text-4xl">Thank You, {name}!</h1>
-        <p className="mt-3 text-muted">
+      <FormCard>
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ink-900 text-white">
+          <CheckIcon className="h-6 w-6" />
+        </div>
+        <p className="mt-6 text-sm text-ink-500">Request sent</p>
+        <h2 className="font-display mt-3 text-3xl font-semibold text-foreground">Thank You, {name}!</h2>
+        <p className="mt-3 leading-relaxed text-muted">
           We've received your {locationType === "home_service" ? "Vismaya At Home" : "Community Visit"}{" "}
           request. Our team will call or message you on {phone} shortly to confirm.
         </p>
-      </section>
+      </FormCard>
     );
   }
 
   return (
-    <section className="mx-auto max-w-xl px-4 py-16">
-      <p className="eyebrow text-gold-600">Reserve Your Visit</p>
-      <h1 className="font-display mt-2 text-3xl font-semibold sm:text-4xl">Book an Appointment</h1>
-      <p className="mt-2 text-muted">
-        Fill in your details and preferred time — we'll confirm by phone or WhatsApp.
-      </p>
+    <FormCard>
+      <fieldset>
+        <legend className="text-sm font-semibold text-ink-900">
+          1. Where would you like your service?
+        </legend>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {locationOptions.map((option) => {
+            const isSelected = locationType === option.value;
+            const Icon = option.icon;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setLocationType(option.value)}
+                className={`flex gap-4 rounded-2xl border p-4 text-left transition ${
+                  isSelected
+                    ? "border-ink-900 bg-ink-900 text-white"
+                    : "border-border bg-white text-foreground hover:border-ink-900"
+                }`}
+              >
+                <Icon className="mt-0.5 h-5 w-5 shrink-0" />
+                <span>
+                  <span className="block text-sm font-semibold">{option.label}</span>
+                  <span className={`mt-1 block text-xs ${isSelected ? "text-silver-300" : "text-muted"}`}>
+                    {option.description}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-2">
-        {locationOptions.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => setLocationType(option.value)}
-            className={`rounded-md border px-4 py-3 text-left transition ${
-              locationType === option.value
-                ? "border-primary bg-primary/5"
-                : "border-border bg-surface hover:border-primary/50"
-            }`}
-          >
-            <span className="block text-sm font-semibold text-foreground">{option.label}</span>
-            <span className="mt-1 block text-xs text-muted">{option.description}</span>
-          </button>
-        ))}
-      </div>
-
-      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
-        <div>
-          <label htmlFor="booking-name" className="text-sm font-medium text-foreground">
-            Name
-          </label>
-          <input
-            id="booking-name"
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className={inputClasses}
-          />
+      <form onSubmit={handleSubmit} className="mt-10 flex flex-col gap-5">
+        <p className="text-sm font-semibold text-ink-900">2. Your details</p>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="booking-name" className={labelClasses}>
+              Name
+            </label>
+            <input
+              id="booking-name"
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className={inputClasses}
+            />
+          </div>
+          <div>
+            <label htmlFor="booking-phone" className={labelClasses}>
+              Phone
+            </label>
+            <input
+              id="booking-phone"
+              type="tel"
+              inputMode="numeric"
+              placeholder="10-digit mobile number"
+              required
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              className={inputClasses}
+            />
+          </div>
         </div>
         <div>
-          <label htmlFor="booking-phone" className="text-sm font-medium text-foreground">
-            Phone
-          </label>
-          <input
-            id="booking-phone"
-            type="tel"
-            inputMode="numeric"
-            placeholder="10-digit mobile number"
-            required
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            className={inputClasses}
-          />
-        </div>
-        <div>
-          <label htmlFor="booking-email" className="text-sm font-medium text-foreground">
+          <label htmlFor="booking-email" className={labelClasses}>
             Email (optional)
           </label>
           <input
@@ -248,8 +281,12 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
             className={inputClasses}
           />
         </div>
+
+        <p className="mt-5 text-sm font-semibold text-ink-900">
+          3. Services &amp; timing
+        </p>
         <div>
-          <label htmlFor="booking-service" className="text-sm font-medium text-foreground">
+          <label htmlFor="booking-service" className={labelClasses}>
             Services
           </label>
           <select
@@ -279,7 +316,7 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
               {selectedServices.map((item) => (
                 <li
                   key={item}
-                  className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-foreground"
+                  className="flex items-center gap-2 rounded-full bg-ink-900 py-1.5 pr-2 pl-3.5 text-xs text-white"
                 >
                   {item}
                   <button
@@ -288,7 +325,7 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
                     onClick={() =>
                       setSelectedServices((current) => current.filter((service) => service !== item))
                     }
-                    className="text-muted hover:text-foreground"
+                    className="px-1 text-silver-300 hover:text-white"
                   >
                     ✕
                   </button>
@@ -301,7 +338,7 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
         </div>
         {locationType === "home_service" ? (
           <div>
-            <label htmlFor="booking-address" className="text-sm font-medium text-foreground">
+            <label htmlFor="booking-address" className={labelClasses}>
               Your Address
             </label>
             <textarea
@@ -313,17 +350,17 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
               onChange={(event) => setAddress(event.target.value)}
               className={inputClasses}
             />
-            <div className="mt-3">
-              <span className="text-sm font-medium text-foreground">Pin Your Location</span>
-              <div className="mt-1">
+            <div className="mt-4">
+              <span className={labelClasses}>Pin Your Location</span>
+              <div className="mt-2">
                 <LocationPinPicker value={pin} onChange={setPin} />
               </div>
             </div>
           </div>
         ) : null}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label htmlFor="booking-date" className="text-sm font-medium text-foreground">
+            <label htmlFor="booking-date" className={labelClasses}>
               Preferred Date
             </label>
             <input
@@ -337,7 +374,7 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
             />
           </div>
           <div>
-            <label htmlFor="booking-time" className="text-sm font-medium text-foreground">
+            <label htmlFor="booking-time" className={labelClasses}>
               Preferred Time
             </label>
             <input
@@ -352,7 +389,7 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
           </div>
         </div>
         <div>
-          <label htmlFor="booking-notes" className="text-sm font-medium text-foreground">
+          <label htmlFor="booking-notes" className={labelClasses}>
             Notes (optional)
           </label>
           <textarea
@@ -363,16 +400,59 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
             className={inputClasses}
           />
         </div>
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="btn-premium bg-primary text-surface hover:bg-primary-600 disabled:opacity-60"
-        >
+        {error ? (
+          <p role="alert" className="border-l-2 border-red-600 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
+        <Button type="submit" variant="primary" disabled={isSubmitting} className="disabled:opacity-60 sm:self-start">
           {isSubmitting ? "Sending…" : "Request Appointment"}
-        </button>
+        </Button>
       </form>
-    </section>
+    </FormCard>
+  );
+}
+
+const nextSteps = [
+  "We review your request and check stylist availability.",
+  "Our team calls or WhatsApps you to confirm the slot.",
+  "Arrive at the studio - or relax while we come to you.",
+];
+
+function BookingSidebar() {
+  return (
+    <aside className="flex flex-col gap-6">
+      <div className="rounded-3xl bg-ink-900 p-6 text-white sm:p-8">
+        <p className="text-sm font-semibold text-white">What happens next</p>
+        <ol className="mt-6 space-y-5">
+          {nextSteps.map((step, index) => (
+            <li key={step} className="flex gap-4">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-xs font-semibold text-ink-900">
+                {index + 1}
+              </span>
+              <span className="text-sm leading-relaxed text-silver-300">{step}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="rounded-3xl bg-white p-6 sm:p-8">
+        <p className="text-sm text-ink-500">Prefer to talk?</p>
+        <p className="font-display mt-2 text-xl font-semibold text-foreground">{CONTACT_PHONE_DISPLAY}</p>
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
+          <a href={CONTACT_PHONE_TEL} className="text-ink-900 underline-offset-4 hover:underline">
+            Call
+          </a>
+          <a
+            href={CONTACT_WHATSAPP_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="text-ink-900 underline-offset-4 hover:underline"
+          >
+            WhatsApp
+          </a>
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -386,5 +466,28 @@ export function BookingPage() {
       .catch(() => setGroups([]));
   }, []);
 
-  return IS_SALON_OPEN ? <AppointmentForm groups={groups} /> : <WaitlistForm groups={groups} />;
+  return (
+    <>
+      <PageHeader
+        eyebrow={IS_SALON_OPEN ? "Reserve your visit" : "Opening soon"}
+        title={IS_SALON_OPEN ? "Book an appointment" : "We're not open yet"}
+        description={
+          IS_SALON_OPEN
+            ? "Tell us what you'd like and when - we'll confirm your slot by phone or WhatsApp."
+            : "Vismaya is getting ready to open in Visakhapatnam."
+        }
+        aside={<HeaderPhotos images={[manPortrait, modernSalon, womanPortrait]} />}
+      />
+      <Section tone="canvas">
+        <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-8">
+            {IS_SALON_OPEN ? <AppointmentForm groups={groups} /> : <WaitlistForm groups={groups} />}
+          </div>
+          <div className="lg:col-span-4">
+            <BookingSidebar />
+          </div>
+        </div>
+      </Section>
+    </>
+  );
 }

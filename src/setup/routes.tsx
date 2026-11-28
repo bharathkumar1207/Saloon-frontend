@@ -8,6 +8,11 @@ export const websiteRoutes = {
   // Unlisted — reached only via the QR code on printed receipts, never
   // linked from the site's nav or sitemap.
   review: "/review",
+  privacy: "/privacy",
+  // Personal link sent on WhatsApp: /consent/<token>
+  consentPattern: "/consent/:token",
+  // Staff data consent link sent to employees: /staff-consent/<token>
+  staffConsentPattern: "/staff-consent/:token",
 } as const;
 
 export const managementRoutes = {
@@ -20,6 +25,7 @@ export const managementRoutes = {
   appointments: "/admin/appointments",
   customers: "/admin/customers",
   reviews: "/admin/reviews",
+  messages: "/admin/messages",
   services: "/admin/services",
   employees: "/admin/employees",
   portalUsers: "/admin/portal-users",

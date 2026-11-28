@@ -59,21 +59,36 @@
   --color-silver: var(--color-silver-500);
 
   --color-background: #ffffff;
+  --color-canvas: #f5f5f7;
+
+  /* Status tags — soft, muted tints (sea-glass, slate, sand, clay, plum)
+     chosen to sit calmly in the neutral theme rather than traffic-light
+     green/amber/red. Always paired with a text label. */
+  --color-status-good-bg: #e6f2f0;
+  --color-status-good-fg: #2b5f59;
+  --color-status-info-bg: #eceff5;
+  --color-status-info-fg: #3d4f6e;
+  --color-status-warning-bg: #f6efe2;
+  --color-status-warning-fg: #75561f;
+  --color-status-serious-bg: #f5ebe4;
+  --color-status-serious-fg: #84492f;
+  --color-status-critical-bg: #f4e9ee;
+  --color-status-critical-fg: #833e5a;
+  --color-status-neutral-bg: #f0f0f2;
+  --color-status-neutral-fg: #52525b;
   --color-surface: #ffffff;
-  --color-border: #d9d9d9;
+  --color-border: #e4e4e7;
   --color-foreground: var(--color-ink-800);
   --color-muted: #7d7d7d;
 
-  --font-display: "Playfair Display", Georgia, serif;
+  --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /*
-  Editorial, high-contrast tone (think Toni & Guy / premium salon branding):
-  serif display headings, wide-tracked uppercase labels/nav, and sharp
-  (not rounded) primary CTAs. Reach for the .eyebrow / .btn-premium
-  utilities below rather than ad-hoc rounded-full badges or rounded-md
-  buttons when building new brand-facing UI.
+  Modern, minimal tone: a clean geometric sans for headings (tight
+  tracking), sentence-case labels, pill buttons, rounded cards and a
+  neutral black / white / cool-grey palette. Gold lives only in the logo.
 */
 body {
   font-family: var(--font-sans);
@@ -85,14 +100,14 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
 }
 
 /*
-  The management/admin portal is deliberately NOT salon-branded — it should
-  read as a plain, neutral business tool, not an extension of the public
-  site's editorial look. This resets h1-h3 back to the sans body font
-  inside it, overriding the rule above.
+  The management/admin portal is a neutral black-and-white business tool,
+  not an extension of the public site's editorial look — sans headings,
+  soft grey canvas, white rounded cards. This resets h1-h3 back to the sans
+  body font inside it, overriding the rule above.
 */
 .admin-portal h1,
 .admin-portal h2,
@@ -113,7 +128,7 @@ h3 {
   font-size: 0.875rem;
   font-weight: 600;
   padding: 0.65rem 1.35rem;
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease,
     transform 0.15s ease, box-shadow 0.15s ease;
@@ -127,13 +142,89 @@ h3 {
 }
 
 .admin-portal .border-border.bg-surface {
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+/* Data tables: a quiet uppercase header band, hairline rows, hover wash.
+   The thermal-receipt preview keeps its own plain table look. */
+.admin-portal table:not(.bill-receipt *) thead tr {
+  background: var(--color-canvas);
+}
+.admin-portal table:not(.bill-receipt *) thead th {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-500);
+  white-space: nowrap;
+}
+.admin-portal table:not(.bill-receipt *) tbody tr {
+  transition: background-color 0.15s ease;
+}
+.admin-portal table:not(.bill-receipt *) tbody tr:hover {
+  background: #fafafa;
+}
+
+/* Form controls: rounded, with a soft focus ring rather than a bare
+   border colour swap. */
+.admin-portal input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]),
+.admin-portal select,
+.admin-portal textarea {
+  border-radius: 0.5rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.admin-portal input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]):focus,
+.admin-portal select:focus,
+.admin-portal textarea:focus {
+  border-color: var(--color-ink-900);
+  box-shadow: 0 0 0 3px rgba(13, 13, 13, 0.08);
+}
+.admin-portal input[type="checkbox"],
+.admin-portal input[type="radio"] {
+  accent-color: var(--color-ink-900);
+}
+
+/* Sidebar scrollbar: a thin, faint thumb on a transparent track that
+   darkens on hover, instead of the OS default. */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
+}
+.sidebar-scroll:hover {
+  scrollbar-color: rgba(0, 0, 0, 0.24) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.12);
+  border-radius: 9999px;
+}
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.24);
+}
+
+@keyframes admin-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.admin-modal-enter {
+  animation: admin-modal-in 0.18s ease;
 }
 
 .admin-stat-card {
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 .admin-stat-card:hover {
@@ -184,6 +275,7 @@ h3 {
 
 @media (prefers-reduced-motion: reduce) {
   .admin-page-enter,
+  .admin-modal-enter,
   .animate-toast-in,
   .animate-toast-out,
   .admin-stat-card {
@@ -192,25 +284,39 @@ h3 {
   }
 }
 
-.eyebrow {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+/* In the components layer (not unlayered) so Tailwind utilities passed
+   alongside these classes — padding, font size, border colour — win. */
+@layer components {
+  .eyebrow {
+    display: inline-block;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  .btn-premium {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    padding: 0.8rem 1.6rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease,
+      transform 0.2s ease;
+  }
+  .btn-premium:active:not(:disabled) {
+    transform: scale(0.98);
+  }
 }
 
-.btn-premium {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  padding: 0.85rem 2rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 @keyframes marquee {
@@ -230,6 +336,19 @@ h3 {
   .animate-marquee {
     animation: none;
   }
+}
+
+/*
+  Public site surfaces are matte, not glass: solid bands (white, warm canvas,
+  black) that always run edge to edge, with content held in one shared
+  container (public-site/components/section). Photography is shown at its
+  native aspect ratio so small source images are never stretched into wide
+  banners. The only translucency is the navbar once the page scrolls.
+*/
+.glass-navbar {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 /*

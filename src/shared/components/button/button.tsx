@@ -1,14 +1,25 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 
-type Variant = "primary" | "secondary";
+// Strictly black/white — the brand keeps gold for headings and accents only.
+// - primary / secondary: the original solid-black and black-outline pair.
+// - outline: black outline that fills black on hover (light backgrounds).
+// - inverse / outline-inverse: the same pair for dark backgrounds.
+type Variant = "primary" | "secondary" | "outline" | "inverse" | "outline-inverse";
 
-// secondary is a black-border outline style — used for a visible but
-// lower-emphasis action next to a primary call-to-action.
 function variantClasses(variant: Variant): string {
-  return variant === "primary"
-    ? "bg-primary text-surface hover:bg-primary-600"
-    : "bg-surface text-foreground border border-foreground hover:bg-background";
+  switch (variant) {
+    case "primary":
+      return "bg-primary text-surface hover:bg-primary-600";
+    case "secondary":
+      return "bg-surface text-foreground border border-foreground hover:bg-background";
+    case "outline":
+      return "border border-ink-900 bg-transparent text-ink-900 hover:bg-ink-900 hover:text-white";
+    case "inverse":
+      return "bg-white text-ink-900 hover:bg-silver-200";
+    case "outline-inverse":
+      return "border border-white/50 bg-transparent text-white hover:border-white hover:bg-white hover:text-ink-900";
+  }
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -27,4 +38,13 @@ type ButtonLinkProps = LinkProps & {
 
 export function ButtonLink({ variant = "primary", className = "", ...props }: ButtonLinkProps) {
   return <Link className={`btn-premium ${variantClasses(variant)} ${className}`} {...props} />;
+}
+
+// For external targets (tel:, WhatsApp, mailto:) that must stay a plain <a>.
+type ButtonAnchorProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
+  variant?: Variant;
+};
+
+export function ButtonAnchor({ variant = "primary", className = "", ...props }: ButtonAnchorProps) {
+  return <a className={`btn-premium ${variantClasses(variant)} ${className}`} {...props} />;
 }

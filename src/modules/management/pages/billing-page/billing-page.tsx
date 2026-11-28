@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import * as servicesApi from "../../../../apis/services-api";
 import * as employeesApi from "../../../../apis/employees-api";
 import * as billsApi from "../../../../apis/bills-api";
+import * as customersApi from "../../../../apis/customers-api";
 import * as taxSettingsApi from "../../../../apis/tax-settings-api";
 import { ApiError, resolveImageUrl } from "../../../../apis/api-client";
 import { Modal } from "../../../../shared/components/modal/modal";
@@ -10,6 +11,7 @@ import { useToast } from "../../../../shared/components/toast/toast-context";
 import { formatDateTime } from "../../../../shared/lib/format-date";
 import { isValidPhone, PHONE_ERROR_MESSAGE } from "../../../../shared/lib/phone";
 import { BillReceipt, type BillReceiptProps } from "../../components/bill-receipt/bill-receipt";
+import { ExistingCustomerNotice } from "./existing-customer-notice";
 
 const RECENT_BILLS_LIMIT = 8;
 
@@ -35,6 +37,9 @@ export function BillingPage() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
+  // Saved customer whose phone matches what's typed (same phone = same customer).
+  const [matchedCustomer, setMatchedCustomer] = useState<customersApi.CustomerLookup | null>(null);
+  const [updateSavedDetails, setUpdateSavedDetails] = useState(false);
   const [discountPercent, setDiscountPercent] = useState(0);
   const [defaultTaxBase, setDefaultTaxBase] = useState<taxSettingsApi.TaxBase>("after_discount");
   const [defaultTaxComponents, setDefaultTaxComponents] = useState<taxSettingsApi.TaxComponentConfig[]>([]);
@@ -207,11 +212,44 @@ export function BillingPage() {
     setTaxComponents((prev) => prev.filter((c) => c.name !== name));
   }
 
+  // Look the number up once it's a valid mobile; fill in the saved name and
+  // email where staff haven't typed anything yet.
+  useEffect(() => {
+    if (!isValidPhone(customerPhone)) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      customersApi
+        .lookupCustomerByPhone(customerPhone)
+        .then((match) => {
+          if (cancelled) return;
+          setMatchedCustomer(match);
+          if (match) {
+            setCustomerName((current) => (current.trim() ? current : (match.name ?? "")));
+            // The saved email isn't shown (only masked) - leaving the field
+            // empty keeps it as it is.
+          }
+        })
+        .catch(() => {});
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [customerPhone]);
+
+  function changeCustomerPhone(value: string) {
+    setCustomerPhone(value);
+    setMatchedCustomer(null);
+    setUpdateSavedDetails(false);
+  }
+
   function startNewBill() {
     setCart([]);
     setCustomerName("");
     setCustomerPhone("");
     setCustomerEmail("");
+    setMatchedCustomer(null);
+    setUpdateSavedDetails(false);
     setDiscountPercent(0);
     setTaxComponents(defaultTaxComponents);
     setPaymentMethod("cash");
@@ -255,8 +293,14 @@ export function BillingPage() {
   async function sendBillWhatsapp(billId: string) {
     setIsSendingWhatsapp(true);
     try {
-      await billsApi.sendBillWhatsapp(billId);
-      toast.success("Bill sent on WhatsApp.");
+      const { outcome } = await billsApi.sendBillWhatsapp(billId);
+      if (outcome === "sent") {
+        toast.success("Bill sent on WhatsApp.");
+      } else if (outcome === "consent_requested") {
+        toast.success("Consent link sent to the customer. The bill goes out on WhatsApp as soon as they accept.");
+      } else {
+        toast.success("Already waiting for this customer's consent. The bill goes out once they accept.");
+      }
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to send bill on WhatsApp.");
     } finally {
@@ -303,6 +347,7 @@ export function BillingPage() {
         customerName: customerName.trim() || null,
         customerPhone: customerPhone.trim() || null,
         customerEmail: customerEmail.trim() || null,
+        updateCustomerDetails: Boolean(matchedCustomer) && updateSavedDetails,
         discount: discountAmount,
         taxComponents,
         paymentMethod,
@@ -428,7 +473,7 @@ export function BillingPage() {
         <div className="border border-border bg-surface">
           {cart.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted">
-              No items yet — search for a service above to get started.
+              No items yet - search for a service above to get started.
             </p>
           ) : (
             <div className="flex flex-col divide-y divide-border">
@@ -506,11 +551,25 @@ export function BillingPage() {
             <input
               type="tel"
               value={customerPhone}
-              onChange={(event) => setCustomerPhone(event.target.value)}
+              onChange={(event) => changeCustomerPhone(event.target.value)}
               placeholder="Either phone or email works"
               className={inputClasses}
             />
           </label>
+          {matchedCustomer ? (
+            <ExistingCustomerNotice
+              match={matchedCustomer}
+              typedName={customerName}
+              typedEmail={customerEmail}
+              updateSaved={updateSavedDetails}
+              onUpdateSavedChange={setUpdateSavedDetails}
+              onUseSaved={() => {
+                setCustomerName(matchedCustomer.name ?? "");
+                setCustomerEmail("");
+                setUpdateSavedDetails(false);
+              }}
+            />
+          ) : null}
           <label className="text-sm font-medium text-foreground">
             Customer Email (optional)
             <input
@@ -549,7 +608,7 @@ export function BillingPage() {
                     key={component.name}
                     className="inline-flex items-center gap-1.5 border border-border bg-background px-2 py-1 text-xs font-medium text-foreground"
                   >
-                    {component.name} — {component.percent}%
+                    {component.name} - {component.percent}%
                     <button
                       type="button"
                       onClick={() => removeTaxComponent(component.name)}
@@ -649,7 +708,7 @@ export function BillingPage() {
               >
                 Print Bill
               </button>
-              {completedBillId && completedBill.customerName && completedBill.customerPhone ? (
+              {completedBillId && completedBill.customerPhone ? (
                 <button
                   type="button"
                   onClick={() => sendBillWhatsapp(completedBillId)}
@@ -744,7 +803,7 @@ export function BillingPage() {
               </div>
             ))}
             {services.length === 0 ? (
-              <p className="text-muted">No services yet — add some on the Services page.</p>
+              <p className="text-muted">No services yet - add some on the Services page.</p>
             ) : filteredCategories.length === 0 ? (
               <p className="text-muted">No services match "{allServicesQuery}".</p>
             ) : null}
@@ -776,7 +835,7 @@ export function BillingPage() {
         className="flex items-center gap-2 text-sm font-medium text-muted hover:text-foreground"
       >
         <span className={`transition-transform ${isRecentBillsOpen ? "rotate-90" : ""}`}>›</span>
-        Recent Bills — reprint a past bill
+        Recent Bills - reprint a past bill
       </button>
 
       {isRecentBillsOpen ? (
@@ -802,7 +861,7 @@ export function BillingPage() {
                   <span className="shrink-0 text-sm font-medium text-foreground">
                     ₹{Number(bill.total).toFixed(2)}
                   </span>
-                  {bill.customer_name && bill.customer_phone ? (
+                  {bill.customer_phone ? (
                     <button
                       type="button"
                       onClick={() => sendBillWhatsapp(bill.id)}

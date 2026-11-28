@@ -11,7 +11,7 @@ const inputClasses =
   "mt-1 w-full border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
 
 function formatSize(bytes: string | null): string {
-  if (!bytes) return "—";
+  if (!bytes) return "-";
   const n = Number(bytes);
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
@@ -100,7 +100,7 @@ export function BackupPage() {
       toast.success(
         result.deletedCount > 0
           ? `Removed ${result.deletedCount} orphaned file${result.deletedCount === 1 ? "" : "s"} from Drive.`
-          : "Drive is already in sync — nothing to clean up.",
+          : "Drive is already in sync - nothing to clean up.",
       );
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Failed to sync with Drive.");
@@ -218,14 +218,14 @@ export function BackupPage() {
     <div className="max-w-3xl">
       <h1 className="text-2xl font-semibold text-foreground">Backup &amp; Restore</h1>
       <p className="mt-1 text-sm text-muted">
-        A backup is a single .zip containing the full database and every uploaded file — everything
+        A backup is a single .zip containing the full database and every uploaded file - everything
         needed to recreate the system elsewhere. Backups are stored in Google Drive.
       </p>
 
       <div className="mt-6 border border-border bg-surface p-5">
         <h2 className="font-semibold text-foreground">Automatic Backup Schedule</h2>
         <p className="mt-1 text-sm text-muted">
-          Takes a backup automatically every N days and keeps only the most recent ones — older
+          Takes a backup automatically every N days and keeps only the most recent ones - older
           ones are deleted once the limit is reached. Requires Google Drive to be connected.
         </p>
         <form onSubmit={handleSaveSettings} className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
@@ -356,7 +356,7 @@ export function BackupPage() {
           className="flex items-center gap-2 text-sm font-medium text-muted hover:text-foreground"
         >
           <span className={`transition-transform ${isAdvancedOpen ? "rotate-90" : ""}`}>›</span>
-          Advanced — manual download / restore from an uploaded file
+          Advanced - manual download / restore from an uploaded file
         </button>
 
         {isAdvancedOpen ? (
@@ -364,7 +364,7 @@ export function BackupPage() {
             <div className="border border-border bg-surface p-5">
               <h3 className="font-semibold text-foreground">Download a One-Off Backup</h3>
               <p className="mt-1 text-sm text-muted">
-                Creates a fresh backup right now and downloads it straight to your device only — it's
+                Creates a fresh backup right now and downloads it straight to your device only - it's
                 never uploaded to Drive, so it won't appear in the table above or be restorable later
                 unless you keep the downloaded file yourself.
               </p>

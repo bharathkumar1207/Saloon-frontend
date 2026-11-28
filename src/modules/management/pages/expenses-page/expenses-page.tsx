@@ -198,7 +198,7 @@ export function ExpensesPage() {
                     </td>
                     <td className="px-4 py-3 text-muted capitalize">{expense.category}</td>
                     <td className="px-4 py-3 text-foreground">{expense.description}</td>
-                    <td className="px-4 py-3 text-muted">{expense.paid_to ?? "—"}</td>
+                    <td className="px-4 py-3 text-muted">{expense.paid_to ?? "-"}</td>
                     <td className="px-4 py-3 text-right font-medium text-foreground">
                       ₹{Number(expense.amount).toFixed(2)}
                     </td>

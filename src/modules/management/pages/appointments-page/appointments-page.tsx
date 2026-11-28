@@ -3,8 +3,11 @@ import * as appointmentsApi from "../../../../apis/appointments-api";
 import * as servicesApi from "../../../../apis/services-api";
 import * as customersApi from "../../../../apis/customers-api";
 import { ApiError } from "../../../../apis/api-client";
+import { parseIstInput, toIstInputValue } from "../../../../shared/lib/time-zone";
 import { formatDateTime } from "../../../../shared/lib/format-date";
 import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { StatusBadge } from "../../../../shared/components/status-badge/status-badge";
+import { appointmentStatusTone } from "../../../../shared/lib/status-tone";
 import { AppointmentsIcon, PlusIcon, EditIcon, EyeIcon } from "../../../../shared/components/icons/icons";
 import { Modal } from "../../../../shared/components/modal/modal";
 import { useToast } from "../../../../shared/components/toast/toast-context";
@@ -26,14 +29,6 @@ const statusOptions: appointmentsApi.AppointmentStatus[] = [
   "no_show",
 ];
 
-const statusColor: Record<appointmentsApi.AppointmentStatus, string> = {
-  pending: "text-muted",
-  confirmed: "text-primary-700",
-  completed: "text-green-700",
-  cancelled: "text-red-600",
-  no_show: "text-red-600",
-};
-
 const emptyCreateForm = {
   customerName: "",
   customerPhone: "",
@@ -46,10 +41,7 @@ const emptyCreateForm = {
 // the API returns (which is UTC) — this converts without the timezone
 // shifting the displayed value.
 function toDateTimeLocalValue(iso: string): string {
-  const date = new Date(iso);
-  const offset = date.getTimezoneOffset();
-  const local = new Date(date.getTime() - offset * 60 * 1000);
-  return local.toISOString().slice(0, 16);
+  return toIstInputValue(iso);
 }
 
 function nowDateTimeLocalValue(): string {
@@ -102,7 +94,7 @@ export function AppointmentsPage() {
   }, []);
 
   function serviceNames(appointment: appointmentsApi.Appointment): string {
-    if (appointment.services.length === 0) return "—";
+    if (appointment.services.length === 0) return "-";
     return appointment.services
       .map((line) => {
         if (line.service_id) {
@@ -110,7 +102,7 @@ export function AppointmentsPage() {
         }
         // Public booking requests arrive with only a free-text pick from
         // the price list until staff match it to a priced catalog service.
-        return line.requested_service ? `${line.requested_service} (requested)` : "—";
+        return line.requested_service ? `${line.requested_service} (requested)` : "-";
       })
       .join(", ");
   }
@@ -179,7 +171,7 @@ export function AppointmentsPage() {
       setCreateError(PHONE_ERROR_MESSAGE);
       return;
     }
-    if (new Date(createForm.appointmentDate) < new Date()) {
+    if (parseIstInput(createForm.appointmentDate) < new Date()) {
       setCreateError("Please pick a date and time that hasn't already passed.");
       return;
     }
@@ -190,7 +182,7 @@ export function AppointmentsPage() {
         customerName: createForm.customerName.trim(),
         customerPhone: createForm.customerPhone.trim(),
         services: createForm.serviceIds.map((serviceId) => ({ serviceId })),
-        appointmentDate: new Date(createForm.appointmentDate).toISOString(),
+        appointmentDate: parseIstInput(createForm.appointmentDate).toISOString(),
         notes: createForm.notes.trim() || null,
       });
       setCreateForm(emptyCreateForm);
@@ -268,7 +260,7 @@ export function AppointmentsPage() {
             }
           : {}),
         ...(editForm.appointmentDate
-          ? { appointmentDate: new Date(editForm.appointmentDate).toISOString() }
+          ? { appointmentDate: parseIstInput(editForm.appointmentDate).toISOString() }
           : {}),
         status: editForm.status,
         notes: editForm.notes.trim() || null,
@@ -413,8 +405,10 @@ export function AppointmentsPage() {
                   <td className="px-4 py-3 text-muted">
                     {formatDateTime(appointment.appointment_date)}
                   </td>
-                  <td className={`px-4 py-3 capitalize ${statusColor[appointment.status]}`}>
-                    {appointment.status.replace("_", " ")}
+                  <td className="px-4 py-3">
+                    <StatusBadge tone={appointmentStatusTone(appointment.status)}>
+                      {appointment.status.replace("_", " ")}
+                    </StatusBadge>
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <button
@@ -609,7 +603,7 @@ export function AppointmentsPage() {
                 )}
               </label>
               <label className="text-sm font-medium text-foreground">
-                Reschedule — Date &amp; Time
+                Reschedule - Date &amp; Time
                 <input
                   type="datetime-local"
                   min={editMinDateTime(editing)}
@@ -694,8 +688,10 @@ export function AppointmentsPage() {
 
               <div>
                 <p className="text-xs font-medium text-muted uppercase">Status</p>
-                <p className={`mt-1 capitalize ${statusColor[viewing.status]}`}>
-                  {viewing.status.replace("_", " ")}
+                <p className="mt-1">
+                  <StatusBadge tone={appointmentStatusTone(viewing.status)}>
+                    {viewing.status.replace("_", " ")}
+                  </StatusBadge>
                 </p>
               </div>
 

@@ -13,7 +13,7 @@ export function StarRating({ value, onChange, size = "md" }: Props) {
     <div className={`flex gap-0.5 ${textSize}`} role={onChange ? "radiogroup" : undefined}>
       {[1, 2, 3, 4, 5].map((star) => {
         const filled = star <= value;
-        const className = filled ? "text-gold-500" : "text-border";
+        const className = filled ? "text-ink-900" : "text-ink-200";
         if (!onChange) {
           return (
             <span key={star} aria-hidden="true" className={className}>
@@ -27,7 +27,7 @@ export function StarRating({ value, onChange, size = "md" }: Props) {
             type="button"
             onClick={() => onChange(star)}
             aria-label={`${star} star${star > 1 ? "s" : ""}`}
-            className={`${className} transition hover:text-gold-400`}
+            className={`${className} transition hover:text-ink-600`}
           >
             ★
           </button>

@@ -90,7 +90,7 @@ export function LocationPinPicker({ value, onChange }: Props) {
       },
       () => {
         setIsLocating(false);
-        setError("Couldn't get your location — you can still drop the pin manually on the map.");
+        setError("Couldn't get your location - you can still drop the pin manually on the map.");
       },
       { enableHighAccuracy: true, timeout: 10000 },
     );

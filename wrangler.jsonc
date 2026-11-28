@@ -1,0 +1,17 @@
+// Cloudflare Workers static-assets deployment for the built site.
+// Deploy with:  npm run deploy   (builds, then `wrangler deploy`)
+{
+  "name": "vismaya-frontend",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths (e.g. a refresh on /admin/messages) serve index.html so
+    // the React router can handle them, instead of a 404.
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "testing.vismaya4u.in", "custom_domain": true },
+    { "pattern": "admin.vismaya4u.in", "custom_domain": true }
+  ]
+}

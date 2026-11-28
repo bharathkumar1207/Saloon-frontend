@@ -4,6 +4,7 @@ import { ApiError } from "../../../../apis/api-client";
 import { resolveImageUrl } from "../../../../apis/api-client";
 import { EditIcon, TrashIcon, ServicesIcon, PlusIcon } from "../../../../shared/components/icons/icons";
 import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { StatusBadge } from "../../../../shared/components/status-badge/status-badge";
 import { Pagination } from "../../../../shared/components/pagination/pagination";
 import { Modal } from "../../../../shared/components/modal/modal";
 import { useToast } from "../../../../shared/components/toast/toast-context";
@@ -315,9 +316,12 @@ export function ServicesPage() {
                     <button
                       type="button"
                       onClick={() => toggleActive(service)}
-                      className={service.is_active ? "text-green-700" : "text-muted"}
+                      title={service.is_active ? "Click to deactivate" : "Click to activate"}
+                      className="rounded-full transition hover:opacity-70"
                     >
-                      {service.is_active ? "Active" : "Inactive"}
+                      <StatusBadge tone={service.is_active ? "good" : "neutral"}>
+                        {service.is_active ? "Active" : "Inactive"}
+                      </StatusBadge>
                     </button>
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">

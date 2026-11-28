@@ -1,3 +1,4 @@
+import { RevealableContact } from "../../../../shared/components/revealable-contact/revealable-contact";
 import { useEffect, useState, type FormEvent } from "react";
 import * as usersApi from "../../../../apis/users-api";
 import { ApiError } from "../../../../apis/api-client";
@@ -5,6 +6,7 @@ import { isValidPhone, PHONE_ERROR_MESSAGE } from "../../../../shared/lib/phone"
 import { isValidUsername, suggestUsername, USERNAME_ERROR_MESSAGE } from "../../../../shared/lib/username";
 import { useDebouncedValue } from "../../../../shared/lib/use-debounced-value";
 import { StatCard } from "../../../../shared/components/stat-card/stat-card";
+import { StatusBadge } from "../../../../shared/components/status-badge/status-badge";
 import { Pagination } from "../../../../shared/components/pagination/pagination";
 import { Modal } from "../../../../shared/components/modal/modal";
 import { useToast } from "../../../../shared/components/toast/toast-context";
@@ -186,12 +188,20 @@ export function PortalUsersPage() {
     }
   }
 
-  function openEditModal(user: usersApi.SafeUser) {
+  async function openEditModal(user: usersApi.SafeUser) {
+    // The list only has masked contact details - load the real ones to edit.
+    let contact: { phone: string; email: string | null };
+    try {
+      contact = await usersApi.revealUserContact(user.id);
+    } catch {
+      toast.error("Couldn't load this user's details.");
+      return;
+    }
     setEditForm({
       id: user.id,
       name: user.name,
-      phone: user.phone,
-      email: user.email ?? "",
+      phone: contact.phone,
+      email: contact.email ?? "",
       newPassword: "",
     });
     setEditError(null);
@@ -240,6 +250,25 @@ export function PortalUsersPage() {
     await usersApi.updateUser(user.id, { isActive: !user.is_active });
     await refreshList();
     refreshStats();
+  }
+
+  // "off" or a delivery method — one select covers both the on/off switch
+  // and which channel the code goes to.
+  async function changeTwoFactor(user: usersApi.SafeUser, value: "off" | usersApi.TwoFactorMethod) {
+    try {
+      await usersApi.updateUser(
+        user.id,
+        value === "off" ? { twoFactorEnabled: false } : { twoFactorEnabled: true, twoFactorMethod: value },
+      );
+      toast.success(
+        value === "off"
+          ? `Two-step sign-in turned off for ${user.name}.`
+          : `Two-step sign-in on for ${user.name} (${usersApi.TWO_FACTOR_METHOD_LABELS[value]}).`,
+      );
+      await refreshList();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Couldn't update two-step sign-in.");
+    }
   }
 
   async function changeRole(user: usersApi.SafeUser, role: usersApi.UserRole) {
@@ -307,10 +336,10 @@ export function PortalUsersPage() {
             <tr className="border-b border-border text-left text-muted">
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="px-4 py-3 font-medium">Username</th>
-              <th className="px-4 py-3 font-medium">Mobile</th>
-              <th className="px-4 py-3 font-medium">Email</th>
+              <th className="px-4 py-3 font-medium">Contact</th>
               <th className="px-4 py-3 font-medium">Role</th>
               <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium" title="Two-step sign-in">2FA</th>
               <th className="px-4 py-3 font-medium"></th>
             </tr>
           </thead>
@@ -332,8 +361,13 @@ export function PortalUsersPage() {
                 <tr key={user.id} className="border-b border-border last:border-0">
                   <td className="px-4 py-3 text-foreground">{user.name}</td>
                   <td className="px-4 py-3 text-muted">{user.username}</td>
-                  <td className="px-4 py-3 text-muted">{user.phone}</td>
-                  <td className="px-4 py-3 text-muted">{user.email ?? "—"}</td>
+                  <td className="px-4 py-3 text-muted">
+                    <RevealableContact
+                      phone={user.phone}
+                      email={user.email}
+                      onReveal={() => usersApi.revealUserContact(user.id)}
+                    />
+                  </td>
                   <td className="px-4 py-3">
                     <select
                       value={user.role}
@@ -348,10 +382,28 @@ export function PortalUsersPage() {
                     <button
                       type="button"
                       onClick={() => toggleActive(user)}
-                      className={user.is_active ? "text-green-700" : "text-muted"}
+                      title={user.is_active ? "Click to deactivate" : "Click to activate"}
+                      className="rounded-full transition hover:opacity-70"
                     >
-                      {user.is_active ? "Active" : "Inactive"}
+                      <StatusBadge tone={user.is_active ? "good" : "neutral"}>
+                        {user.is_active ? "Active" : "Inactive"}
+                      </StatusBadge>
                     </button>
+                  </td>
+                  <td className="px-4 py-3">
+                    <select
+                      aria-label={`Two-step sign-in for ${user.name}`}
+                      value={user.two_factor_enabled ? user.two_factor_method : "off"}
+                      onChange={(event) =>
+                        changeTwoFactor(user, event.target.value as "off" | usersApi.TwoFactorMethod)
+                      }
+                      className="border border-border bg-surface px-2 py-1 text-xs text-foreground outline-none focus:border-primary"
+                    >
+                      <option value="off">Off</option>
+                      <option value="email">Email</option>
+                      <option value="whatsapp">WhatsApp</option>
+                      <option value="both">Email + WhatsApp</option>
+                    </select>
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <button
@@ -386,7 +438,7 @@ export function PortalUsersPage() {
             <input
               value={form.username}
               onChange={(event) => updateUsername(event.target.value)}
-              placeholder="auto-generated from name — edit if you like"
+              placeholder="auto-generated from name - edit if you like"
               className={inputClasses}
             />
           </label>
@@ -481,7 +533,7 @@ export function PortalUsersPage() {
               onChange={(newPassword) => setEditForm({ ...editForm, newPassword })}
             />
             <p className="mt-1 text-xs text-muted">
-              If they're locked out, set a new temporary password here — they'll be asked to
+              If they're locked out, set a new temporary password here - they'll be asked to
               change it at next login, same as a brand-new account.
             </p>
           </div>

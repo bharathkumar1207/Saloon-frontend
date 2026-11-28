@@ -1,3 +1,4 @@
+import type { ConsentLanguage, ConsentStatus } from "./consent-api";
 import { adminApiClient } from "./api-client";
 
 // JSON so a location pin (lat/lng) can be added later without a schema
@@ -14,11 +15,19 @@ export type CustomerAddress = {
 
 export type Customer = {
   id: string;
-  name: string;
+  // Optional - billing only needs the mobile number.
+  name: string | null;
   phone: string;
   email: string | null;
   address: CustomerAddress | null;
   notes: string | null;
+  consent_status: ConsentStatus;
+  // The customer's own answer on the consent page.
+  consent: { response: "accepted" | "declined" | "withdrawn"; respondedAt: string; language: ConsentLanguage | null } | null;
+  whatsapp_service_consent: boolean;
+  marketing_whatsapp: boolean;
+  marketing_email: boolean;
+  review_requests: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -55,7 +64,7 @@ export function getCustomerStats(): Promise<CustomerStats> {
 }
 
 export type CreateCustomerInput = {
-  name: string;
+  name?: string | null;
   phone: string;
   email?: string | null;
   address?: CustomerAddress | null;
@@ -77,4 +86,25 @@ export function updateCustomer(id: string, input: UpdateCustomerInput): Promise<
 
 export function deleteCustomer(id: string): Promise<void> {
   return adminApiClient<void>("/api/customers/delete", { method: "POST", body: { id } });
+}
+
+// Billing desk: recognise a returning customer by phone (any staff).
+export type CustomerLookup = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  visits: number;
+  last_visit: string | null;
+};
+
+export function lookupCustomerByPhone(phone: string): Promise<CustomerLookup | null> {
+  return adminApiClient<CustomerLookup | null>("/api/customers/lookup", { method: "POST", body: { phone } });
+}
+
+// Manager-only: the real phone/email behind the masked values (logged).
+export function revealCustomerContact(id: string): Promise<{ phone: string; email: string | null }> {
+  return adminApiClient<{ phone: string; email: string | null }>("/api/customers/reveal", {
+    method: "POST",
+    body: { id },
+  });
 }

@@ -1,3 +1,6 @@
+import { StaffConsentPage } from "../modules/public-site/pages/staff-consent-page/staff-consent-page";
+import { ConsentPage } from "../modules/public-site/pages/consent-page/consent-page";
+import { PrivacyPage } from "../modules/public-site/pages/privacy-page/privacy-page";
 import { Route, Routes } from "react-router-dom";
 import { websiteRoutes, managementRoutes } from "./routes";
 import { PublicLayout } from "../modules/public-site/layouts/public-layout/public-layout";
@@ -26,6 +29,7 @@ import { SettingsPage } from "../modules/management/pages/settings-page/settings
 import { BackupPage } from "../modules/management/pages/backup-page/backup-page";
 import { WhatsappSettingsPage } from "../modules/management/pages/whatsapp-settings-page/whatsapp-settings-page";
 import { ActivityLogsPage } from "../modules/management/pages/activity-logs-page/activity-logs-page";
+import { MessagesPage } from "../modules/management/pages/messages-page/messages-page";
 
 export function RoutesManager() {
   return (
@@ -37,22 +41,28 @@ export function RoutesManager() {
         <Route path={websiteRoutes.about} element={<AboutPage />} />
         <Route path={websiteRoutes.booking} element={<BookingPage />} />
         <Route path={websiteRoutes.contact} element={<ContactPage />} />
+        <Route path={websiteRoutes.privacy} element={<PrivacyPage />} />
       </Route>
 
       {/* Standalone, unlisted — reached only via the QR code on printed
           receipts, never linked from site navigation, so it skips the
           full site chrome (navbar/footer). */}
       <Route path={websiteRoutes.review} element={<ReviewPage />} />
+      <Route path={websiteRoutes.consentPattern} element={<ConsentPage />} />
+      <Route path={websiteRoutes.staffConsentPattern} element={<StaffConsentPage />} />
 
       <Route path={managementRoutes.login} element={<LoginPage />} />
 
-      {/* Billing, bill history, and settings are available to every signed-in
-          staff member — employees only get this group plus Settings. */}
+      {/* Billing, bill history, appointments, messages, and settings are
+          available to every signed-in staff member - employees only get
+          this group. */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AdminLayout />}>
           <Route path={managementRoutes.billing} element={<BillingPage />} />
           <Route path={managementRoutes.bills} element={<BillsPage />} />
           <Route path={managementRoutes.billDetailPattern} element={<BillDetailPage />} />
+          <Route path={managementRoutes.appointments} element={<AppointmentsPage />} />
+          <Route path={managementRoutes.messages} element={<MessagesPage />} />
           <Route path={managementRoutes.settings} element={<SettingsPage />} />
         </Route>
       </Route>
@@ -61,7 +71,6 @@ export function RoutesManager() {
       <Route element={<ProtectedRoute allowedRoles={["manager"]} />}>
         <Route element={<AdminLayout />}>
           <Route path={managementRoutes.dashboard} element={<DashboardPage />} />
-          <Route path={managementRoutes.appointments} element={<AppointmentsPage />} />
           <Route path={managementRoutes.customers} element={<CustomersPage />} />
           <Route path={managementRoutes.reviews} element={<ReviewsPage />} />
           <Route path={managementRoutes.services} element={<AdminServicesPage />} />
