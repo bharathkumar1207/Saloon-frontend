@@ -1,3 +1,4 @@
+import { revealDelay } from "../../../../shared/lib/reveal";
 import aboutImage from "../../../../assets/stock/about-team-styling.jpg";
 import barbershop from "../../../../assets/stock/gallery-barbershop.jpg";
 import skinCare from "../../../../assets/stock/category-skin-care.jpg";
@@ -106,10 +107,15 @@ export function AboutPage() {
       <Section tone="canvas">
         <SectionHeading eyebrow="Our values" title="Why choose Vismaya." />
         <div className="mt-10 grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-          {values.map((value) => {
+          {values.map((value, index) => {
             const Icon = value.icon;
             return (
-              <div key={value.title} className="rounded-3xl bg-white p-7 text-center">
+              <div
+                key={value.title}
+                data-reveal
+                style={revealDelay(index)}
+                className="rounded-3xl bg-white p-7 text-center transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.2)]"
+              >
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-canvas text-ink-900">
                   <Icon className="h-5 w-5" />
                 </div>
@@ -124,8 +130,8 @@ export function AboutPage() {
       <Section tone="light">
         <SectionHeading eyebrow="How it works" title="Your visit, start to finish." />
         <ol className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {process.map((item) => (
-            <li key={item.step} className="rounded-3xl bg-canvas p-7">
+          {process.map((item, index) => (
+            <li key={item.step} data-reveal style={revealDelay(index)} className="rounded-3xl bg-canvas p-7">
               <span className="font-display text-sm font-semibold text-ink-400">Step {item.step}</span>
               <h3 className="font-display mt-3 text-xl font-semibold text-ink-900">{item.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted">{item.description}</p>

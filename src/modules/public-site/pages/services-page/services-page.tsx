@@ -16,17 +16,56 @@ import {
 // category heading, so anchors and the active-category check offset by it.
 const ACTIVE_OFFSET_PX = 200;
 
-function CategoryBlock({ group }: { group: ServiceCategoryGroup }) {
+// Phones: a category row that opens to show its services. From tablet size
+// up the services are always visible and the row is just a heading.
+function CategoryBlock({
+  group,
+  isOpen,
+  onToggle,
+}: {
+  group: ServiceCategoryGroup;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const slug = categorySlug(group.category);
   const note = withoutPriceNote(sharedDescription(group));
 
   return (
     <div
       id={slug}
-      className="grid scroll-mt-36 gap-8 border-t border-ink-100 py-12 first:border-t-0 first:pt-0 sm:scroll-mt-40 sm:py-16 lg:grid-cols-12 lg:gap-14"
+      data-reveal
+      className="grid scroll-mt-36 border-t border-ink-100 py-4 first:border-t-0 first:pt-0 sm:scroll-mt-40 md:gap-8 md:py-16 lg:grid-cols-12 lg:gap-14"
     >
       <aside className="lg:col-span-4">
-        <div className="flex items-center gap-5 lg:sticky lg:top-44 lg:block">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={isOpen}
+          aria-controls={`${slug}-services`}
+          className="flex w-full items-center gap-4 text-left md:hidden"
+        >
+          <CategoryMedia group={group} className="w-16 shrink-0 rounded-2xl" />
+          <span className="min-w-0 flex-1">
+            <span className="font-display block text-lg leading-tight font-semibold text-foreground">
+              {group.category}
+            </span>
+            <span className="mt-1 block text-sm text-ink-500">{group.services.length} services</span>
+          </span>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas text-ink-900">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              className={`h-4 w-4 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+        </button>
+
+        <div className="hidden items-center gap-5 md:flex lg:sticky lg:top-44 lg:block">
           <CategoryMedia group={group} className="w-24 shrink-0 rounded-2xl sm:w-32 lg:w-full lg:rounded-3xl" />
           <div className="min-w-0 lg:mt-6">
             <p className="eyebrow text-ink-500">{group.services.length} services</p>
@@ -38,7 +77,10 @@ function CategoryBlock({ group }: { group: ServiceCategoryGroup }) {
         </div>
       </aside>
 
-      <div className="lg:col-span-8">
+      <div
+        id={`${slug}-services`}
+        className={`lg:col-span-8 ${isOpen ? "page-enter max-md:pt-3" : "max-md:hidden"}`}
+      >
         <ul className="grid sm:grid-cols-2 sm:gap-x-10">
           {group.services.map((service) => {
             const description = withoutPriceNote(service.description);
@@ -61,7 +103,13 @@ export function ServicesPage() {
   const { groups, status } = useServiceCatalog();
   const { hash } = useLocation();
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
+  // Phones only: categories opened or closed by tapping. A link straight to a
+  // category (#womens-hair) starts with that one open.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const navRef = useRef<HTMLDivElement>(null);
+  const hashSlug = decodeURIComponent(hash.slice(1));
+  const isCategoryOpen = (slug: string) => toggled[slug] ?? slug === hashSlug;
+  const setCategoryOpen = (slug: string, open: boolean) => setToggled((current) => ({ ...current, [slug]: open }));
 
   const slugs = groups.map((group) => categorySlug(group.category));
   const currentSlug = activeSlug ?? slugs[0] ?? null;
@@ -130,6 +178,7 @@ export function ServicesPage() {
                 <a
                   key={slug}
                   href={`#${slug}`}
+                  onClick={() => setCategoryOpen(slug, true)}
                   data-slug={slug}
                   aria-current={isActive ? "true" : undefined}
                   className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition ${
@@ -145,7 +194,7 @@ export function ServicesPage() {
       ) : null}
 
       <section className="bg-white">
-        <div className={`${containerClasses} py-14 sm:py-20`}>
+        <div className={`${containerClasses} py-8 sm:py-14 md:py-20`}>
           {status === "loading" ? (
             <div className="grid animate-pulse gap-10 lg:grid-cols-12">
               <div className="aspect-square rounded-3xl bg-ink-100 lg:col-span-4" />
@@ -164,7 +213,17 @@ export function ServicesPage() {
               </p>
             </div>
           ) : (
-            groups.map((group) => <CategoryBlock key={group.category} group={group} />)
+            groups.map((group) => {
+              const slug = categorySlug(group.category);
+              return (
+                <CategoryBlock
+                  key={group.category}
+                  group={group}
+                  isOpen={isCategoryOpen(slug)}
+                  onToggle={() => setCategoryOpen(slug, !isCategoryOpen(slug))}
+                />
+              );
+            })
           )}
         </div>
       </section>

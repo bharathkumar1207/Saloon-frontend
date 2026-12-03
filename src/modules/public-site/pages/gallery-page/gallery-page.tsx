@@ -1,3 +1,4 @@
+import { revealDelay } from "../../../../shared/lib/reveal";
 import { useState } from "react";
 import brightInterior from "../../../../assets/stock/gallery-bright-interior.jpg";
 import modernSalon from "../../../../assets/stock/gallery-modern-salon.jpg";
@@ -75,8 +76,8 @@ export function GalleryPage() {
         </div>
 
         <div className="mt-8 grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {photos.map((photo) => (
-            <figure key={photo.src} className="group relative aspect-square overflow-hidden rounded-2xl bg-ink-100 sm:rounded-3xl">
+          {photos.map((photo, index) => (
+            <figure key={photo.src} data-reveal="zoom" style={revealDelay(index % 6, 70)} className="group relative aspect-square overflow-hidden rounded-2xl bg-ink-100 sm:rounded-3xl">
               <img
                 src={photo.src}
                 alt={photo.alt}

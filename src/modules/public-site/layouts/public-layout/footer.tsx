@@ -10,7 +10,7 @@ import {
   INSTAGRAM_URL,
 } from "../../../../setup/site-config";
 import { websiteRoutes } from "../../../../setup/routes";
-import logo from "../../../../assets/logo-dark.png";
+import logo from "../../../../assets/logo-site-dark.png";
 import { InstagramIcon, MailIcon, MapPinIcon, PhoneIcon, WhatsappChatIcon } from "../../../../shared/components/icons/marketing-icons";
 import { containerClasses } from "../../components/section/section";
 
@@ -28,10 +28,7 @@ export function Footer() {
     <footer className="bg-ink-900 text-silver-300">
       <div className={`${containerClasses} grid gap-12 py-16 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8`}>
         <div className="lg:col-span-5">
-          <div className="flex items-center gap-3">
-            <img src={logo} alt="" aria-hidden="true" className="h-10 w-auto" />
-            <span className="font-display text-2xl font-bold tracking-tight text-white">Vismaya</span>
-          </div>
+          <img src={logo} alt="Vismaya Unisex Salon" className="h-28 w-auto sm:h-32" />
           <p className="mt-5 text-sm font-medium text-silver-300">The art of being spellbound.</p>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-silver-400">
             V4U - Vismaya For You. Premium hair, skin and beauty care for our gated community, and

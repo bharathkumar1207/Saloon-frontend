@@ -64,6 +64,7 @@ export function SectionHeading({
   const centered = align === "center";
   return (
     <div
+      data-reveal
       className={`flex flex-col gap-6 ${
         centered ? "items-center text-center" : "md:flex-row md:items-end md:justify-between"
       }`}

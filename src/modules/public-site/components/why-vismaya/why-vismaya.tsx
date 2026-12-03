@@ -1,3 +1,4 @@
+import { revealDelay } from "../../../../shared/lib/reveal";
 import { ShieldIcon, SparkleIcon, ClockIcon, HeartIcon } from "../../../../shared/components/icons/marketing-icons";
 import { Section, SectionHeading } from "../section/section";
 
@@ -34,10 +35,15 @@ export function WhyVismaya() {
       />
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
-        {points.map((point) => {
+        {points.map((point, index) => {
           const Icon = point.icon;
           return (
-            <div key={point.title} className="rounded-3xl bg-canvas p-7">
+            <div
+              key={point.title}
+              data-reveal
+              style={revealDelay(index)}
+              className="rounded-3xl bg-canvas p-7 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.2)]"
+            >
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-ink-900 shadow-sm">
                 <Icon className="h-5 w-5" />
               </div>

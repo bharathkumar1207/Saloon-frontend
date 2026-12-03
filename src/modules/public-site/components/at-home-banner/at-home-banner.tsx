@@ -1,3 +1,4 @@
+import { revealDelay } from "../../../../shared/lib/reveal";
 import { websiteRoutes } from "../../../../setup/routes";
 import { ButtonLink } from "../../../../shared/components/button/button";
 import {
@@ -50,10 +51,15 @@ export function AtHomeBanner() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:col-span-7">
-          {perks.map((perk) => {
+          {perks.map((perk, index) => {
             const Icon = perk.icon;
             return (
-              <div key={perk.title} className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 sm:p-7">
+              <div
+                key={perk.title}
+                data-reveal
+                style={revealDelay(index)}
+                className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 transition duration-300 hover:-translate-y-1 hover:bg-white/[0.08] sm:p-7"
+              >
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-ink-900">
                   <Icon className="h-5 w-5" />
                 </div>

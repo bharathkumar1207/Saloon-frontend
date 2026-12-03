@@ -1,3 +1,4 @@
+import { revealDelay } from "../../../../shared/lib/reveal";
 import { websiteRoutes } from "../../../../setup/routes";
 import type { ServiceCategoryGroup } from "../../../../shared/lib/group-services";
 import menFade from "../../../../assets/stock/style-men-fade.jpg";
@@ -37,16 +38,24 @@ export function ForHimHer({ groups }: { groups: ServiceCategoryGroup[] }) {
       />
 
       <div className="mt-10 grid gap-5 lg:grid-cols-2">
-        {panels.map((panel) => {
+        {panels.map((panel, index) => {
           const group = groups.find((entry) => entry.category === panel.category);
           return (
-            <article key={panel.label} className="grid gap-2 rounded-3xl bg-canvas p-2.5 sm:grid-cols-5">
-              <img
-                src={panel.image}
-                alt={panel.imageAlt}
-                loading="lazy"
-                className="aspect-[4/5] w-full rounded-2xl object-cover sm:col-span-2 sm:h-full"
-              />
+            <article
+              key={panel.label}
+              id={index === 0 ? "for-him" : "for-her"}
+              data-reveal
+              style={revealDelay(index, 140)}
+              className="group grid gap-2 rounded-3xl bg-canvas p-2.5 sm:grid-cols-5"
+            >
+              <div className="overflow-hidden rounded-2xl sm:col-span-2">
+                <img
+                  src={panel.image}
+                  alt={panel.imageAlt}
+                  loading="lazy"
+                  className="aspect-[4/5] w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.05] sm:h-full"
+                />
+              </div>
               <div className="flex flex-col p-5 sm:col-span-3 sm:p-6">
                 <span className="self-start rounded-full bg-white px-3 py-1 text-xs font-semibold text-ink-900">
                   {panel.label}

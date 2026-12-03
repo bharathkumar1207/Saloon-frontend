@@ -6,6 +6,7 @@ export type WhatsappState = {
   status: WhatsappStatus;
   qrDataUrl: string | null;
   phoneNumber: string | null;
+  error?: string | null;
 };
 
 export function getWhatsappStatus(): Promise<WhatsappState> {

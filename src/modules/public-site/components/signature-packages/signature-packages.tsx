@@ -1,3 +1,4 @@
+import { revealDelay } from "../../../../shared/lib/reveal";
 import { websiteRoutes } from "../../../../setup/routes";
 import type { ServiceCategoryGroup } from "../../../../shared/lib/group-services";
 import { CheckIcon } from "../../../../shared/components/icons/marketing-icons";
@@ -37,10 +38,12 @@ export function SignaturePackages({ groups }: { groups: ServiceCategoryGroup[] }
       />
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-        {packages.map((pkg) => {
+        {packages.map((pkg, index) => {
           const items = includedItems(pkg.description);
           return (
             <article
+              data-reveal
+              style={revealDelay(index)}
               key={pkg.id}
               className="flex flex-col rounded-3xl bg-white p-7 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.25)]"
             >

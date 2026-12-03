@@ -2,6 +2,11 @@
 // instead of a live appointment form (e.g. before a reopening).
 export const IS_SALON_OPEN = true;
 
+// Booking time slots (Indian time, 24-hour "HH:mm"), shown to visitors as AM/PM.
+export const BOOKING_OPENS_AT = "05:00";
+export const BOOKING_LAST_SLOT_AT = "23:00";
+export const BOOKING_SLOT_MINUTES = 30;
+
 // Vismaya is a brand (unit) of the registered business below.
 export const BRAND_NAME = "Vismaya Unisex Salon";
 export const COMPANY_NAME = "Sri Lakshmi Varahi Enterprises";

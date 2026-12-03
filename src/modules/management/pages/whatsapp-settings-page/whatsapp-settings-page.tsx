@@ -34,7 +34,10 @@ export function WhatsappSettingsPage() {
   }
 
   useEffect(() => {
-    refreshStatus();
+    // Opened mid-connection: keep checking until a QR, success or an error.
+    refreshStatus().then((result) => {
+      if (result && (result.status === "connecting" || result.status === "qr")) startPolling();
+    });
     return () => stopPolling();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -111,7 +114,17 @@ export function WhatsappSettingsPage() {
             <p className="mt-2 text-xs text-muted">Waiting for scan…</p>
           </>
         ) : status === "connecting" ? (
-          <p className="text-sm text-muted">Starting up - a QR code will appear shortly…</p>
+          <>
+            <p className="text-sm text-muted">Connecting to WhatsApp. This can take up to a minute…</p>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="mt-3 text-sm font-medium text-ink-700 underline hover:text-ink-900 disabled:opacity-60"
+            >
+              {isLoggingOut ? "Cancelling…" : "Cancel and start over"}
+            </button>
+          </>
         ) : (
           <>
             <p className="text-sm font-medium text-foreground">Not connected</p>
@@ -129,7 +142,7 @@ export function WhatsappSettingsPage() {
           </>
         )}
 
-        {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+        {(error ?? state?.error) ? <p className="mt-3 text-sm text-red-600">{error ?? state?.error}</p> : null}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { revealDelay } from "../../../../shared/lib/reveal";
 import { Link } from "react-router-dom";
 import { websiteRoutes } from "../../../../setup/routes";
 import type { ServiceCategoryGroup } from "../../../../shared/lib/group-services";
@@ -33,8 +34,10 @@ export function CategoryShowcase({ groups, status }: CategoryShowcaseProps) {
                 </div>
               </div>
             ))
-          : groups.map((group) => (
+          : groups.map((group, index) => (
               <Link
+                data-reveal
+                style={revealDelay(index, 60)}
                 key={group.category}
                 to={`${websiteRoutes.services}#${categorySlug(group.category)}`}
                 className="group flex flex-col rounded-3xl bg-white p-2 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.25)] sm:p-2.5"

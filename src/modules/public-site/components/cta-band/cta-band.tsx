@@ -15,7 +15,7 @@ export function CtaBand({
 }: CtaBandProps) {
   return (
     <Section tone="canvas">
-      <div className="flex flex-col items-center">
+      <div data-reveal className="flex flex-col items-center">
         <SectionHeading align="center" eyebrow="Book your visit" title={title} description={description} />
         <div className="mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
           <ButtonLink to={websiteRoutes.booking} variant="primary">

@@ -11,6 +11,9 @@ import {
   CONTACT_PHONE_TEL,
   CONTACT_WHATSAPP_URL,
   IS_SALON_OPEN,
+  BOOKING_LAST_SLOT_AT,
+  BOOKING_OPENS_AT,
+  BOOKING_SLOT_MINUTES,
 } from "../../../../setup/site-config";
 import { createBooking, type BookingLocationType } from "../../../../apis/booking-api";
 import { ApiError } from "../../../../apis/api-client";
@@ -128,6 +131,29 @@ function todayDateString(): string {
 
 function nowTimeString(): string {
   return toIstInputValue(new Date()).slice(11, 16);
+}
+
+function toMinutes(time: string): number {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+}
+
+// "14:30" -> "2:30 PM"
+function formatAmPm(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  const suffix = h < 12 ? "AM" : "PM";
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+// Bookable times for a date; for today only those still ahead.
+function timeSlots(date: string): string[] {
+  const slots: string[] = [];
+  const earliest = date === todayDateString() ? toMinutes(nowTimeString()) : -1;
+  for (let t = toMinutes(BOOKING_OPENS_AT); t <= toMinutes(BOOKING_LAST_SLOT_AT); t += BOOKING_SLOT_MINUTES) {
+    if (t <= earliest) continue;
+    slots.push(`${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`);
+  }
+  return slots;
 }
 
 function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
@@ -369,7 +395,11 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
               required
               min={todayDateString()}
               value={appointmentDateStr}
-              onChange={(event) => setAppointmentDateStr(event.target.value)}
+              onChange={(event) => {
+                setAppointmentDateStr(event.target.value);
+                // Keep the chosen time only if it's still bookable on the new date.
+                if (!timeSlots(event.target.value).includes(appointmentTimeStr)) setAppointmentTimeStr("");
+              }}
               className={inputClasses}
             />
           </div>
@@ -377,15 +407,29 @@ function AppointmentForm({ groups }: { groups: ServiceCategoryGroup[] }) {
             <label htmlFor="booking-time" className={labelClasses}>
               Preferred Time
             </label>
-            <input
+            <select
               id="booking-time"
-              type="time"
               required
-              min={appointmentDateStr === todayDateString() ? nowTimeString() : undefined}
+              disabled={!appointmentDateStr}
               value={appointmentTimeStr}
               onChange={(event) => setAppointmentTimeStr(event.target.value)}
-              className={inputClasses}
-            />
+              className={`${inputClasses} disabled:opacity-60`}
+            >
+              <option value="">
+                {!appointmentDateStr
+                  ? "Pick a date first"
+                  : timeSlots(appointmentDateStr).length === 0
+                    ? "No more times today - pick another date"
+                    : "Select a time"}
+              </option>
+              {appointmentDateStr
+                ? timeSlots(appointmentDateStr).map((slot) => (
+                    <option key={slot} value={slot}>
+                      {formatAmPm(slot)}
+                    </option>
+                  ))
+                : null}
+            </select>
           </div>
         </div>
         <div>

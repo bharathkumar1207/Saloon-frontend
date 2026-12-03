@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { websiteRoutes } from "../../../../setup/routes";
-import logo from "../../../../assets/logo.png";
+import logo from "../../../../assets/logo-portal-light.png";
 import { ButtonLink } from "../../../../shared/components/button/button";
 import { containerClasses } from "../../components/section/section";
 
@@ -36,13 +36,8 @@ export function Navbar() {
     >
       <nav className={`${containerClasses} flex h-16 items-center justify-between gap-3 sm:h-20`}>
         <Link to={websiteRoutes.home} onClick={() => setIsMenuOpen(false)} className="flex min-w-0 items-center gap-3">
-          <img src={logo} alt="Vismaya" className="h-9 w-auto shrink-0 sm:h-12" />
-          <div className="hidden min-w-0 sm:block">
-            <span className="font-display block text-xl leading-none font-bold tracking-tight text-ink-900">
-              Vismaya
-            </span>
-            <span className="mt-1 block text-xs text-ink-500">Unisex Salon</span>
-          </div>
+          {/* The full logo already carries the name. */}
+          <img src={logo} alt="Vismaya Unisex Salon" className="h-12 w-auto shrink-0 sm:h-16" />
         </Link>
 
         <div className="hidden items-center gap-1 rounded-full border border-ink-100 bg-white p-1 text-sm font-medium lg:flex">
